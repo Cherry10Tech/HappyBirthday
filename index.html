@@ -350,9 +350,17 @@
     }
 
     .vault-title span {
-      background: linear-gradient(135deg, #ffd4e7 0%, var(--rose-gold) 100%);
+      background: linear-gradient(110deg, #ffd4e7 0%, var(--rose-gold) 32%, #ffffff 50%, var(--rose-gold) 68%, #ff99cc 100%);
+      background-size: 240% auto;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+      animation: nameGlint 4.8s ease-in-out infinite;
+    }
+
+    @keyframes nameGlint {
+      0%, 15% { background-position: 0% center; }
+      50% { background-position: 100% center; }
+      85%, 100% { background-position: 0% center; }
     }
 
     .vault-sub {
@@ -1387,6 +1395,11 @@
       transform: translateX(-50%) scale(1.08) rotate(-7deg);
     }
 
+    .crown-svg-wrap.tease-hop-2 {
+      top: -2px;
+      transform: translateX(-50%) scale(1.12) rotate(8deg);
+    }
+
     .crown-svg-wrap.on-head {
       top: 68px;
       animation: none;
@@ -1412,10 +1425,21 @@
       animation: girlJump 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
+    .chibi-girl-wrap.jumping-high {
+      animation: girlJumpHigh 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
     @keyframes girlJump {
       0% { transform: translateY(0) scaleY(1); }
       20% { transform: translateY(4px) scaleY(0.94); }
       55% { transform: translateY(-34px) scaleY(1.04); }
+      100% { transform: translateY(0) scaleY(1); }
+    }
+
+    @keyframes girlJumpHigh {
+      0% { transform: translateY(0) scaleY(1); }
+      18% { transform: translateY(6px) scaleY(0.91); }
+      54% { transform: translateY(-48px) scaleY(1.06); }
       100% { transform: translateY(0) scaleY(1); }
     }
 
@@ -2473,7 +2497,74 @@
       transition: opacity 0.2s ease;
     }
 
-    /* --- Stage 2: Tiny Cartoon Wall Lizard Scurry Prank inside The Daily Don --- */
+    /* Stage 0 Visual Enhancement A: Sweeping Gold & Magenta Premiere Spotlights */
+    .cd-spotlights {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .cd-spotlights span {
+      position: absolute;
+      top: -12%;
+      width: 58vw;
+      height: 118vh;
+      filter: blur(28px);
+      transform-origin: top center;
+      opacity: 0.24;
+    }
+
+    .cd-spotlights span:first-child {
+      left: -14vw;
+      background: linear-gradient(180deg, rgba(253, 224, 150, 0.58) 0%, rgba(245, 208, 138, 0.16) 48%, transparent 82%);
+      clip-path: polygon(44% 0%, 56% 0%, 100% 100%, 0% 100%);
+      animation: spotSweepL 11s ease-in-out infinite alternate;
+    }
+
+    .cd-spotlights span:last-child {
+      right: -14vw;
+      background: linear-gradient(180deg, rgba(255, 115, 172, 0.55) 0%, rgba(236, 72, 153, 0.14) 48%, transparent 82%);
+      clip-path: polygon(44% 0%, 56% 0%, 100% 100%, 0% 100%);
+      animation: spotSweepR 13s ease-in-out infinite alternate;
+    }
+
+    @keyframes spotSweepL {
+      0%   { transform: rotate(-22deg); opacity: 0.18; }
+      100% { transform: rotate(-6deg); opacity: 0.28; }
+    }
+
+    @keyframes spotSweepR {
+      0%   { transform: rotate(22deg); opacity: 0.18; }
+      100% { transform: rotate(6deg); opacity: 0.28; }
+    }
+
+    /* Stage 0 Visual Enhancement C: Hype-Synced Vault Card Rose-Gold Pulse */
+    .vault-card.gala-main.hype-pulse {
+      animation: hypeCardFlare 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes hypeCardFlare {
+      0% { transform: scale(1); }
+      32% {
+        transform: scale(1.015);
+        border-color: rgba(255, 232, 170, 0.96);
+        box-shadow:
+          0 24px 72px rgba(14, 3, 24, 0.55),
+          0 0 68px rgba(251, 191, 36, 0.46),
+          0 0 40px rgba(236, 72, 153, 0.42),
+          inset 0 1px 0 rgba(255, 255, 255, 0.55);
+      }
+      100% { transform: scale(1); }
+    }
+
+    /* Smooth Dodge Transition for Ragebait Patience Test Button */
+    #btnTeaseReply {
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+    }
+
+    /* --- Stage 2: 3-Lizard Mini Squad Scurry Prank inside The Daily Don --- */
     .lizard-runner {
       position: absolute;
       top: 14px;
@@ -2488,7 +2579,7 @@
 
     .lizard-runner.scurry {
       opacity: 1;
-      animation: lizardDash 4.6s ease-in-out forwards;
+      animation: lizardDash 4.5s ease-in-out forwards;
     }
 
     @keyframes lizardDash {
@@ -2502,6 +2593,59 @@
       72%  { right: 34px;  top: 52px; transform: rotate(12deg) scale(1.02); opacity: 1; }
       88%  { right: -28px; top: 82px; transform: rotate(28deg) scale(0.95); opacity: 1; }
       100% { right: -88px; top: 112px; transform: rotate(38deg) scale(0.88); opacity: 0; }
+    }
+
+    /* Lizard #2: Zips in from Left Edge */
+    .lizard-runner-2 {
+      position: absolute;
+      top: 148px;
+      left: -76px;
+      width: 58px;
+      height: 28px;
+      z-index: 20;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .lizard-runner-2.scurry {
+      opacity: 1;
+      animation: lizardDashLeft 3.85s ease-in-out forwards;
+    }
+
+    @keyframes lizardDashLeft {
+      0%   { left: -76px; top: 142px; transform: scaleX(-1) rotate(14deg) scale(0.9); opacity: 1; }
+      22%  { left: 16px;  top: 158px; transform: scaleX(-1) rotate(-8deg) scale(1); opacity: 1; }
+      36%  { left: 36px;  top: 166px; transform: scaleX(-1) rotate(-14deg) scale(1.02); opacity: 1; }
+      48%  { left: 38px;  top: 167px; transform: scaleX(-1) rotate(-5deg) scale(1.02); opacity: 1; }
+      58%  { left: 36px;  top: 166px; transform: scaleX(-1) rotate(-15deg) scale(1.02); opacity: 1; }
+      74%  { left: 18px;  top: 184px; transform: scaleX(-1) rotate(16deg) scale(0.98); opacity: 1; }
+      100% { left: -82px; top: 218px; transform: scaleX(-1) rotate(34deg) scale(0.86); opacity: 0; }
+    }
+
+    /* Lizard #3: Tiny Baby Lizard Darts Across Lower-Right */
+    .lizard-runner-3 {
+      position: absolute;
+      bottom: 84px;
+      right: -64px;
+      width: 48px;
+      height: 24px;
+      z-index: 20;
+      pointer-events: none;
+      opacity: 0;
+    }
+
+    .lizard-runner-3.scurry {
+      opacity: 1;
+      animation: lizardDashBaby 3.15s ease-in-out forwards;
+    }
+
+    @keyframes lizardDashBaby {
+      0%   { right: -64px; bottom: 92px; transform: rotate(10deg) scale(0.86); opacity: 1; }
+      28%  { right: 26px;  bottom: 108px; transform: rotate(-12deg) scale(0.94); opacity: 1; }
+      46%  { right: 32px;  bottom: 112px; transform: rotate(-4deg) scale(0.95); opacity: 1; }
+      58%  { right: 30px;  bottom: 111px; transform: rotate(-14deg) scale(0.95); opacity: 1; }
+      78%  { right: -8px;  bottom: 72px; transform: rotate(24deg) scale(0.90); opacity: 1; }
+      100% { right: -72px; bottom: 44px; transform: rotate(36deg) scale(0.82); opacity: 0; }
     }
 
     .lizard-fake-toast {
@@ -2547,6 +2691,7 @@
        ======================================================================== -->
   <section id="stage-countdown" class="stage active visible">
     <div class="cd-aurora" aria-hidden="true"></div>
+    <div class="cd-spotlights" aria-hidden="true"><span></span><span></span></div>
     <canvas id="cdBgCanvas"></canvas>
     <div id="cdBalloons" aria-hidden="true"></div>
 
@@ -2565,10 +2710,10 @@
     </div>
 
     <div class="vault-wrap">
-      <div class="vault-card gala-main">
+      <div id="galaMainCard" class="vault-card gala-main">
         <div class="vault-pill">JAN 06 &bull; PRIVATE CELEBRATION VAULT</div>
         <h1 class="vault-title">Something Special is Unlocking for <span>Meghana</span></h1>
-        <p class="vault-sub">Exclusively for you Maggie Avre ✨</p>
+        <p class="vault-sub">Exclusively for you, Maggie Avre ✨</p>
 
         <div class="cd-grid">
           <div class="cd-tile"><span id="cdD" class="cd-num">00</span><span class="cd-lbl">DAYS</span></div>
@@ -2657,7 +2802,7 @@
   <!-- Minimalist 4-Digit PIN Modal -->
   <div id="pinBackdrop" aria-hidden="true">
     <div id="pinModal" class="pin-modal">
-      <div class="pin-title">ENTER VAULT CODE</div>
+      <div id="pinTitle" class="pin-title">ENTER VAULT CODE</div>
       <input id="pinInput" class="pin-input" type="password" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••" />
       <div class="pin-actions">
         <button id="pinCancel" class="pin-btn pin-cancel">Cancel</button>
@@ -2868,7 +3013,7 @@
       <section id="patienceCard" class="p-card reveal">
         <div class="eyebrow">CHOTTA DON PATIENCE TEST</div>
         <h2 class="sec-title">Can You Stay Calm, Myaagana?</h2>
-        <p class="sec-sub">Let's see how long your legendary patience lasts against three harmless birthday teases.</p>
+        <p class="sec-sub">Let's see how long your legendary patience lasts against a few totally harmless birthday teases.</p>
 
         <div class="meter-box">
           <div class="meter-row"><span id="meterLabel">Calm 😌</span><span id="meterPct">0%</span></div>
@@ -2876,7 +3021,7 @@
         </div>
 
         <div id="teaseChatBox" class="tease-chat-box">
-          <span id="teaseMsg">“Quick question Myaagana... need a stool to reach the birthday cake?”</span>
+          <span id="teaseMsg">“Quick question Myaagana... should we put the birthday cake on the floor so you don't need a stool?”</span>
           <span id="teasePeace" class="tease-peace">Emergency Stargazer Lily Peace Offering deployed 🌺 Calm down Maggie Avre, it's your birthday!</span>
         </div>
 
@@ -2975,18 +3120,36 @@
 
       <!-- 6. The Daily Don — Jan 6 Special Edition -->
       <section id="newsCard" class="p-card news-card reveal">
-        <!-- Tiny Cartoon Wall Lizard Prank (Scurries quickly once on scroll) -->
+        <!-- 3-Lizard Cartoon Mini Squad Prank (Staggered scurry once on scroll) -->
         <div id="lizardRunner" class="lizard-runner" aria-hidden="true">
           <svg viewBox="0 0 110 52" width="62" height="30" fill="none">
-            <!-- Wavy Tail -->
             <path d="M98,27 Q88,20 78,27 Q70,32 62,26" stroke="#65a30d" stroke-width="5" stroke-linecap="round"/>
-            <!-- Tiny Legs -->
             <path d="M44,18 L39,8 M44,34 L39,44 M62,19 L68,10 M62,33 L68,42" stroke="#4d7c0f" stroke-width="3.4" stroke-linecap="round"/>
-            <!-- Cute Cartoon Body -->
             <ellipse cx="49" cy="26" rx="18" ry="8.5" fill="#84cc16" stroke="#3f6212" stroke-width="1.6"/>
             <circle cx="46" cy="24" r="2" fill="#bef264"/><circle cx="55" cy="28" r="1.8" fill="#bef264"/>
-            <!-- Cartoon Head & Googly Eyes -->
             <ellipse cx="26" cy="26" rx="11" ry="8" fill="#84cc16" stroke="#3f6212" stroke-width="1.6"/>
+            <circle cx="21" cy="22" r="3" fill="#ffffff"/><circle cx="20.4" cy="22" r="1.5" fill="#1a2e05"/>
+            <circle cx="21" cy="30" r="3" fill="#ffffff"/><circle cx="20.4" cy="30" r="1.5" fill="#1a2e05"/>
+          </svg>
+        </div>
+        <div id="lizardRunner2" class="lizard-runner-2" aria-hidden="true">
+          <svg viewBox="0 0 110 52" width="58" height="28" fill="none">
+            <path d="M98,27 Q88,20 78,27 Q70,32 62,26" stroke="#4d7c0f" stroke-width="5" stroke-linecap="round"/>
+            <path d="M44,18 L39,8 M44,34 L39,44 M62,19 L68,10 M62,33 L68,42" stroke="#3f6212" stroke-width="3.4" stroke-linecap="round"/>
+            <ellipse cx="49" cy="26" rx="18" ry="8.5" fill="#65a30d" stroke="#365314" stroke-width="1.6"/>
+            <circle cx="46" cy="24" r="2" fill="#d9f99d"/><circle cx="55" cy="28" r="1.8" fill="#d9f99d"/>
+            <ellipse cx="26" cy="26" rx="11" ry="8" fill="#65a30d" stroke="#365314" stroke-width="1.6"/>
+            <circle cx="21" cy="22" r="3" fill="#ffffff"/><circle cx="20.4" cy="22" r="1.5" fill="#1a2e05"/>
+            <circle cx="21" cy="30" r="3" fill="#ffffff"/><circle cx="20.4" cy="30" r="1.5" fill="#1a2e05"/>
+          </svg>
+        </div>
+        <div id="lizardRunner3" class="lizard-runner-3" aria-hidden="true">
+          <svg viewBox="0 0 110 52" width="48" height="24" fill="none">
+            <path d="M98,27 Q88,20 78,27 Q70,32 62,26" stroke="#65a30d" stroke-width="5" stroke-linecap="round"/>
+            <path d="M44,18 L39,8 M44,34 L39,44 M62,19 L68,10 M62,33 L68,42" stroke="#4d7c0f" stroke-width="3.4" stroke-linecap="round"/>
+            <ellipse cx="49" cy="26" rx="18" ry="8.5" fill="#a3e635" stroke="#3f6212" stroke-width="1.6"/>
+            <circle cx="46" cy="24" r="2" fill="#ecfccb"/><circle cx="55" cy="28" r="1.8" fill="#ecfccb"/>
+            <ellipse cx="26" cy="26" rx="11" ry="8" fill="#a3e635" stroke="#3f6212" stroke-width="1.6"/>
             <circle cx="21" cy="22" r="3" fill="#ffffff"/><circle cx="20.4" cy="22" r="1.5" fill="#1a2e05"/>
             <circle cx="21" cy="30" r="3" fill="#ffffff"/><circle cx="20.4" cy="30" r="1.5" fill="#1a2e05"/>
           </svg>
@@ -2997,7 +3160,7 @@
           <div class="news-meta"><span>JAN 06 SPECIAL EDITION</span><span>VOL. 2027</span></div>
         </div>
         <h2 class="news-hl">BREAKING: CHOTTA DON OFFICIALLY LEVELS UP</h2>
-        <div id="lizardFakeToast" class="lizard-fake-toast">Relax Maggie Avre, it's fake! 🌸</div>
+        <div id="lizardFakeToast" class="lizard-fake-toast">Relax Maggie Avre, all 3 are fake! 🌸</div>
 
         <div class="stats-grid">
           <div class="stat-item"><span class="stat-k">Claimed Violence Level</span><div class="stat-v">100% Lethal</div></div>
@@ -4081,24 +4244,30 @@
       dailyEnv.addEventListener('click', toggleEnv);
       dailyEnv.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleEnv(); } });
 
-      // "Hype the Party" Confetti Popper + Meter (>100% Overdrive!)
+      // "Hype the Party" Confetti Popper + Meter (200% Overdrive + Hype-Synced Card Pulse)
       let hypePct = 15;
-      const hypeFill = $('#hypeFill'), hypeVal = $('#hypeVal'), btnHype = $('#btnHypePop');
+      const hypeFill = $('#hypeFill'), hypeVal = $('#hypeVal'), btnHype = $('#btnHypePop'), galaMainCard = $('#galaMainCard');
       btnHype.addEventListener('click', () => {
-        hypePct = Math.min(300, hypePct + 25);
+        const prevHype = hypePct;
+        hypePct = Math.min(200, hypePct + 25);
         hypeFill.style.width = `${Math.min(100, hypePct)}%`;
         let mood = 'Warming Up';
-        if (hypePct >= 250) mood = 'PARTY OVERDRIVE 🔥';
+        if (hypePct >= 200) mood = 'PARTY OVERDRIVE 🔥';
         else if (hypePct >= 150) mood = 'UNSTOPPABLE ✨';
         else if (hypePct >= 100) mood = 'MAX HYPE 🎉';
         else if (hypePct >= 65) mood = 'Getting Loud 🎊';
         hypeVal.textContent = `${hypePct}% ${mood}`;
 
+        // Hype-Synced Rose-Gold Card Flare
+        galaMainCard.classList.remove('hype-pulse');
+        void galaMainCard.offsetWidth;
+        galaMainCard.classList.add('hype-pulse');
+
         const r = btnHype.getBoundingClientRect();
         emitSparklerFountain(r.left + r.width / 2, r.top, 46);
         emitSparklerFountain(window.innerWidth * 0.16, window.innerHeight * 0.35, 22);
         emitSparklerFountain(window.innerWidth * 0.84, window.innerHeight * 0.35, 22);
-        if (hypePct === 100 || hypePct === 200 || hypePct === 300) SoundFX.partyExplosion();
+        if ((prevHype < 100 && hypePct >= 100) || (prevHype < 200 && hypePct === 200)) SoundFX.partyExplosion();
         else SoundFX.balloonPop();
         haptic(hypePct >= 100 ? [18, 26, 18] : 14);
       });
@@ -4150,22 +4319,47 @@
       $$('.guess-chip').forEach((ch) => ch.addEventListener('click', () => submitGuess(ch.textContent)));
 
       const backdrop = $('#pinBackdrop'), modal = $('#pinModal'), input = $('#pinInput');
-      $('#secretLockBtn').addEventListener('click', (e) => {
-        e.stopPropagation(); SoundFX.ensure(); input.value = ''; backdrop.classList.add('open'); setTimeout(() => input.focus(), 60);
+      const pinTitle = $('#pinTitle'), pinUnlockBtn = $('#pinUnlock'), secretLockBtn = $('#secretLockBtn');
+      let pinAttempts = 0, pinLockedOut = false;
+
+      secretLockBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (pinLockedOut) return;
+        SoundFX.ensure();
+        input.value = '';
+        backdrop.classList.add('open');
+        setTimeout(() => input.focus(), 60);
       });
       $('#pinCancel').addEventListener('click', () => backdrop.classList.remove('open'));
       backdrop.addEventListener('click', (e) => { if (e.target === backdrop) backdrop.classList.remove('open'); });
+
       function verifyPin() {
-        if (input.value.trim() === CONFIG.BYPASS_PIN) {
+        if (pinLockedOut) return;
+        const entered = input.value.trim();
+        if (!entered) return;
+        if (entered === CONFIG.BYPASS_PIN) {
           backdrop.classList.remove('open');
           logVaultEvent('unlock', 'PIN Bypass Unlock');
           proceedToUnlock();
         } else {
+          pinAttempts++;
           modal.classList.remove('shake'); void modal.offsetWidth; modal.classList.add('shake');
-          input.value = ''; input.focus();
+          input.value = '';
+          haptic(30);
+          if (pinAttempts >= 3) {
+            pinLockedOut = true;
+            pinTitle.textContent = 'VAULT SEALED 🔒';
+            input.disabled = true;
+            pinUnlockBtn.disabled = true;
+            secretLockBtn.style.display = 'none';
+            SoundFX.stampThud();
+            setTimeout(() => { backdrop.classList.remove('open'); }, 850);
+          } else {
+            input.focus();
+          }
         }
       }
-      $('#pinUnlock').addEventListener('click', verifyPin);
+      pinUnlockBtn.addEventListener('click', verifyPin);
       input.addEventListener('keyup', (e) => { if (e.key === 'Enter' || input.value.length === 4) verifyPin(); });
     }
 
@@ -5373,7 +5567,7 @@
       });
     }
 
-    /* Section 4: Flipped-Perspective Patience Test (Written FOR Meghana!) */
+    /* Section 4: 4-Beat Ragebait Chotta Don Patience Test (With Cheeky Sidestep Dodge!) */
     function initPatienceTest() {
       const card = $('#patienceCard'), fill = $('#meterFill'), pct = $('#meterPct'), lbl = $('#meterLabel');
       const box = $('#teaseChatBox'), msg = $('#teaseMsg'), peace = $('#teasePeace');
@@ -5381,7 +5575,7 @@
       let round = 0;
 
       function spawnPetals() {
-        for (let i = 0; i < 14; i++) {
+        for (let i = 0; i < 16; i++) {
           const p = document.createElement('span');
           p.className = 'mini-petal-float';
           p.textContent = i % 2 === 0 ? '🌺' : '🌸';
@@ -5396,9 +5590,10 @@
       function resetTest() {
         round = 0;
         fill.style.width = '0%'; pct.textContent = '0%'; lbl.textContent = 'Calm 😌';
-        msg.textContent = '“Quick question Myaagana... need a stool to reach the birthday cake?”';
+        msg.textContent = '“Quick question Myaagana... should we put the birthday cake on the floor so you don\'t need a stool?”';
         peace.classList.remove('show');
         btn.style.display = 'inline-flex';
+        btn.style.transform = '';
         btn.disabled = false;
         btn.textContent = "I'm NOT short!! 😤";
         replay.classList.remove('show');
@@ -5409,27 +5604,40 @@
         card.classList.remove('shake-soft', 'shake-hard'); void card.offsetWidth;
 
         if (round === 1) {
-          fill.style.width = '42%'; pct.textContent = '42%'; lbl.textContent = 'Irritated 😤';
-          msg.textContent = '“Still waiting to witness this \'violent\' side you keep warning me about...”';
-          btn.textContent = "Don't test me today 😡";
+          fill.style.width = '38%'; pct.textContent = '38%'; lbl.textContent = 'Irritated 😤';
+          msg.textContent = '“Whoa, calm down!! See? 0 to 100 in 0.4 seconds. Take a deep breath, Chotta Don 😌”';
+          btn.textContent = "Don't tell me to calm down 😡";
           card.classList.add('shake-soft');
           SoundFX.chime(360);
           haptic(25);
         } else if (round === 2) {
           fill.style.width = '78%'; pct.textContent = '78%'; lbl.textContent = 'Danger Zone 😡';
-          msg.textContent = '“0 to 100 in 0.4 seconds — classic Chotta Don!”';
-          btn.textContent = "THAT'S IT!! 💥";
+          msg.textContent = '“Still waiting for this \'violent\' side you keep warning me about... unless a 2-inch wall lizard blinks first? 🦎”';
+          btn.textContent = "THAT'S IT, YOU'RE DONE!! 🤬";
           card.classList.add('shake-hard');
           SoundFX.chime(480);
           haptic([28, 35, 28]);
           const r = card.getBoundingClientRect();
           PartyConfetti.burst(r.left + r.width / 2, r.top + 80, 18, ['#ef4444', '#f97316', '#fde047']);
         } else if (round === 3) {
-          btn.disabled = true;
-          fill.style.width = '100%'; pct.textContent = '100%'; lbl.textContent = 'MAX CHOTTA DON 🔥';
-          msg.textContent = '💥 100% REACHED!';
+          // Peak Ragebait: Button cheekily sidesteps once & meter breaks past 100%!
+          fill.style.width = '100%'; pct.textContent = '147%'; lbl.textContent = 'OVERHEATING 🔥';
+          msg.textContent = '“Oops, missed! Try reaching a little higher 😏”';
+          btn.textContent = "GET BACK HERE!! 💥";
+          btn.style.transform = 'translate(48px, -6px)';
           card.classList.add('shake-hard');
-          haptic([45, 30, 65]);
+          SoundFX.relightBoing();
+          haptic([30, 40, 30]);
+        } else if (round === 4) {
+          btn.disabled = true;
+          btn.style.transform = '';
+          fill.style.width = '100%'; pct.textContent = '999%'; lbl.textContent = 'CHOTTA DON MELTDOWN 💥';
+          msg.textContent = '💥 999% METER SHATTERED!';
+          card.classList.add('shake-hard');
+          SoundFX.partyExplosion();
+          haptic([45, 30, 75]);
+          const r = card.getBoundingClientRect();
+          PartyConfetti.burst(r.left + r.width / 2, r.top + 90, 32, ['#ef4444', '#f59e0b', '#fde047', '#ec4899']);
 
           setTimeout(() => {
             fill.style.width = '0%'; pct.textContent = '0%'; lbl.textContent = 'Peace Restored 🌺';
@@ -5439,14 +5647,14 @@
             SoundFX.blowOutCelebration();
             btn.style.display = 'none';
             replay.classList.add('show');
-          }, 620);
+          }, 680);
         }
       });
 
       replay.addEventListener('click', resetTest);
     }
 
-    /* Section 5: Reach Your Birthday Crown (Animated Cute Chibi Girl) */
+    /* Section 5: Reach Your Birthday Crown — 3-Jump Vertical Challenge */
     function initCrownGag() {
       const crown = $('#crownSvgWrap'), girl = $('#chibiGirlWrap'), sparkles = $('#crownSparkles');
       const status = $('#crownStatus'), badge = $('#crownBadge'), btn = $('#btnReachCrown');
@@ -5456,23 +5664,35 @@
         state++;
         if (state === 1) {
           SoundFX.chime(420);
-          girl.classList.remove('jumping'); void girl.offsetWidth; girl.classList.add('jumping');
+          haptic(16);
+          girl.classList.remove('jumping', 'jumping-high'); void girl.offsetWidth; girl.classList.add('jumping');
           crown.classList.add('tease-hop');
           setTimeout(() => { crown.classList.remove('tease-hop'); girl.classList.remove('jumping'); }, 650);
           status.textContent = 'Oops, slightly out of reach, Chotta Don...';
           btn.textContent = 'Jump Higher! ✨';
         } else if (state === 2) {
+          SoundFX.chime(560);
+          haptic([18, 28, 18]);
+          girl.classList.remove('jumping', 'jumping-high'); void girl.offsetWidth; girl.classList.add('jumping-high');
+          crown.classList.add('tease-hop-2');
+          setTimeout(() => { crown.classList.remove('tease-hop-2'); girl.classList.remove('jumping-high'); }, 720);
+          status.textContent = 'So close!! Just 2 more inches, Myaagana... 😂';
+          btn.textContent = 'ONE MORE JUMP!! 😤';
+        } else if (state === 3) {
           btn.disabled = true;
-          status.textContent = 'Lowering to Pocket-Size Height ✨';
+          haptic([24, 34, 48]);
+          girl.classList.remove('jumping', 'jumping-high'); void girl.offsetWidth; girl.classList.add('jumping-high');
+          status.textContent = 'Okay fine, lowering to Pocket-Size Height ✨';
           crown.classList.add('on-head');
           setTimeout(() => {
+            girl.classList.remove('jumping-high');
             girl.classList.add('crowned');
             sparkles.classList.add('show');
             badge.classList.add('show');
             btn.style.display = 'none';
             SoundFX.blowOutCelebration();
             const r = crown.getBoundingClientRect();
-            PartyConfetti.burst(r.left + r.width / 2, r.top + 20, 42, ['#f59e0b', '#fde68a', '#ec4899', '#ffffff']);
+            PartyConfetti.burst(r.left + r.width / 2, r.top + 20, 46, ['#f59e0b', '#fde68a', '#ec4899', '#ffffff']);
           }, 720);
         }
       });
@@ -5498,9 +5718,11 @@
         setTimeout(() => { el.textContent = facts[idx]; el.style.opacity = '1'; }, 150);
       });
 
-      // Tiny cartoon wall lizard scurries across the corner of The Daily Don ONCE when scrolled into view
+      // 3-Lizard Cartoon Mini Squad scurries across The Daily Don ONCE when scrolled into view (~5s total)
       const newsCard = $('#newsCard');
-      const lizard = $('#lizardRunner');
+      const lizard1 = $('#lizardRunner');
+      const lizard2 = $('#lizardRunner2');
+      const lizard3 = $('#lizardRunner3');
       const fakeToast = $('#lizardFakeToast');
       let lizardRan = false;
       const lizIO = new IntersectionObserver((entries) => {
@@ -5510,13 +5732,27 @@
             lizIO.unobserve(newsCard);
             setTimeout(() => {
               if (currentStage !== 2) return;
-              lizard.classList.add('scurry');
+              lizard1.classList.add('scurry');
               haptic([16, 40, 16]);
               SoundFX.chime(520);
+
+              setTimeout(() => {
+                if (currentStage !== 2) return;
+                lizard2.classList.add('scurry');
+                haptic(14);
+                SoundFX.chime(580);
+              }, 900);
+
+              setTimeout(() => {
+                if (currentStage !== 2) return;
+                lizard3.classList.add('scurry');
+                SoundFX.chime(650);
+              }, 1700);
+
               setTimeout(() => {
                 fakeToast.classList.add('show');
                 SoundFX.chime(980);
-              }, 4100);
+              }, 4750);
             }, 650);
           }
         });
