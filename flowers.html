@@ -6,85 +6,135 @@
 <title>Digital Flower Shop • For Maggie Avre</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0;
     height: 100%;
-    background: radial-gradient(circle at 50% 44%, #1a0826 0%, #09030f 56%, #030106 100%);
+    background: #000000;
     overflow: hidden;
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     color: #fff;
     user-select: none;
+    -webkit-user-select: none;
     touch-action: none;
   }
-  canvas {
+
+  canvas#gl {
     position: fixed;
     inset: 0;
     width: 100%;
     height: 100%;
     display: block;
+    z-index: 2;
   }
 
   /* Top Controls Bar */
   .top-bar {
     position: fixed;
-    top: 14px;
-    left: 14px;
-    right: 14px;
-    z-index: 20;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 22;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
     pointer-events: none;
+    transition: opacity 0.65s ease, transform 0.65s ease;
   }
   .top-group {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     pointer-events: auto;
   }
   .top-pill {
     appearance: none;
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     height: 36px;
-    padding: 0 13px;
+    padding: 0 12px;
     border-radius: 999px;
     text-decoration: none;
-    background: rgba(18, 8, 28, 0.76);
-    border: 1px solid rgba(245, 208, 138, 0.36);
+    background: rgba(16, 8, 22, 0.78);
+    border: 1px solid rgba(245, 208, 138, 0.34);
     color: #f5d08a;
     font-size: 12px;
     font-weight: 700;
+    white-space: nowrap;
     cursor: pointer;
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-    transition: transform 0.16s ease, background 0.2s ease;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    transition: transform 0.16s ease, background 0.2s ease, border-color 0.25s ease, box-shadow 0.3s ease;
   }
-  .top-pill:hover { transform: translateY(-1px); background: rgba(245, 208, 138, 0.2); }
+  .top-pill:hover {
+    transform: translateY(-1px);
+    background: rgba(245, 208, 138, 0.18);
+    border-color: rgba(245, 208, 138, 0.65);
+  }
+  .top-pill:active { transform: scale(0.96); }
+
+  /* Subtle gold breathing border on "Keep ✦" once she has explored several flowers */
+  #btnKeep.ready {
+    border-color: rgba(245, 208, 138, 0.72);
+    animation: keepPulse 2.8s ease-in-out infinite alternate;
+  }
+  @keyframes keepPulse {
+    0% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 0 rgba(245, 208, 138, 0); }
+    100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 16px rgba(245, 208, 138, 0.34); }
+  }
+
+  @media (max-width: 420px) {
+    .top-pill {
+      height: 34px;
+      padding: 0 10px;
+      font-size: 11.2px;
+    }
+  }
+
+  /* Music Equalizer Pulse inside Sound Pill */
+  .eq-bars {
+    display: none;
+    align-items: flex-end;
+    gap: 2px;
+    height: 11px;
+    margin-left: 1px;
+  }
+  #btnMusic.now-playing .eq-bars { display: inline-flex; }
+  .eq-bars i {
+    display: block;
+    width: 2.2px;
+    border-radius: 2px;
+    background: currentColor;
+    animation: eqBounce 0.72s ease-in-out infinite alternate;
+  }
+  .eq-bars i:nth-child(1) { height: 5px; animation-delay: 0s; }
+  .eq-bars i:nth-child(2) { height: 11px; animation-delay: 0.22s; }
+  .eq-bars i:nth-child(3) { height: 7px; animation-delay: 0.44s; }
+  @keyframes eqBounce { 0% { transform: scaleY(0.32); } 100% { transform: scaleY(1); } }
 
   /* Collapsible Option A Delivery Note */
   #deliveryNote {
     position: fixed;
-    top: 60px;
+    top: 56px;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 18;
-    width: min(calc(100vw - 28px), 520px);
+    z-index: 20;
+    width: min(calc(100vw - 24px), 520px);
     padding: 11px 16px;
     border-radius: 18px;
-    background: rgba(20, 8, 30, 0.74);
-    border: 1px solid rgba(245, 208, 138, 0.34);
+    background: rgba(16, 8, 22, 0.72);
+    border: 1px solid rgba(245, 208, 138, 0.32);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
     text-align: center;
     cursor: pointer;
-    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: opacity 0.55s ease, transform 0.55s ease, width 0.28s ease, padding 0.28s ease, border-radius 0.28s ease;
   }
   #deliveryNote.collapsed {
     width: auto;
@@ -92,8 +142,8 @@
     border-radius: 999px;
   }
   .note-body {
-    font-size: clamp(11.8px, 3vw, 13.2px);
-    line-height: 1.5;
+    font-size: clamp(11.6px, 2.9vw, 13.2px);
+    line-height: 1.48;
     color: rgba(255, 238, 246, 0.94);
     margin: 0;
   }
@@ -103,7 +153,7 @@
     font-family: "Space Mono", monospace;
     font-size: 9px;
     letter-spacing: 0.14em;
-    color: rgba(245, 208, 138, 0.72);
+    color: rgba(245, 208, 138, 0.7);
     text-transform: uppercase;
   }
   #deliveryNote.collapsed .note-body,
@@ -111,23 +161,23 @@
   .note-mini {
     display: none;
     font-size: 11.5px;
-    font-weight: 600;
+    font-weight: 700;
     color: #f5d08a;
     white-space: nowrap;
   }
   #deliveryNote.collapsed .note-mini { display: inline-block; }
 
-  /* Subtle Drag/Pinch Hint */
+  /* Subtle Gesture Hint */
   #touchHint {
     position: fixed;
-    bottom: 132px;
+    bottom: 122px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 12;
     font-family: "Space Mono", monospace;
-    font-size: 10px;
+    font-size: 9.5px;
     letter-spacing: 0.14em;
-    color: rgba(255, 232, 244, 0.52);
+    color: rgba(255, 232, 244, 0.46);
     text-transform: uppercase;
     pointer-events: none;
     white-space: nowrap;
@@ -138,14 +188,14 @@
   /* Bottom Flower Title & Witty Per-Flower Caption */
   #captionWrap {
     position: fixed;
-    bottom: 72px;
+    bottom: 68px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 15;
-    width: min(calc(100vw - 28px), 520px);
+    width: min(calc(100vw - 26px), 520px);
     text-align: center;
     pointer-events: none;
-    transition: opacity 0.24s ease, transform 0.24s ease;
+    transition: opacity 0.4s ease, transform 0.4s ease;
   }
   #captionWrap.swap {
     opacity: 0;
@@ -153,43 +203,44 @@
   }
   #flowerTitle {
     font-family: "Space Mono", monospace;
-    font-size: 10.5px;
+    font-size: 10px;
     font-weight: 700;
     letter-spacing: 0.18em;
     text-transform: uppercase;
     color: #f5d08a;
-    margin-bottom: 4px;
-    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+    margin-bottom: 3px;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
   }
   #flowerCaption {
     font-family: "Playfair Display", Georgia, serif;
     font-style: italic;
-    font-size: clamp(14px, 3.6vw, 17px);
-    color: rgba(255, 240, 248, 0.96);
-    line-height: 1.38;
-    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.95);
+    font-size: clamp(13.8px, 3.5vw, 16.8px);
+    color: rgba(255, 242, 249, 0.96);
+    line-height: 1.36;
+    text-shadow: 0 2px 16px rgba(0, 0, 0, 0.98);
   }
 
   /* Bottom 8-Flower Glass Selector Bar */
   #ui {
     position: fixed;
-    bottom: max(16px, env(safe-area-inset-bottom));
+    bottom: max(14px, env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
     z-index: 20;
     display: flex;
     align-items: center;
     gap: 5px;
-    padding: 6px 9px;
-    max-width: calc(100vw - 20px);
+    padding: 5px 8px;
+    max-width: calc(100vw - 18px);
     overflow-x: auto;
     scrollbar-width: none;
-    background: rgba(16, 7, 24, 0.78);
+    background: rgba(14, 7, 20, 0.82);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border: 1px solid rgba(245, 208, 138, 0.26);
     border-radius: 999px;
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.7);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.78);
+    transition: opacity 0.6s ease, transform 0.6s ease;
   }
   #ui::-webkit-scrollbar { display: none; }
   .pill {
@@ -206,35 +257,147 @@
     white-space: nowrap;
     transition: all 0.22s ease;
   }
-  .pill:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.09);
-  }
+  .pill:hover { color: #fff; background: rgba(255, 255, 255, 0.09); }
   .pill.active {
     color: #fff;
-    background: linear-gradient(135deg, rgba(216, 27, 96, 0.55), rgba(245, 208, 138, 0.3));
-    border-color: rgba(245, 208, 138, 0.55);
-    box-shadow: 0 2px 12px rgba(216, 27, 96, 0.28);
+    background: linear-gradient(135deg, rgba(216, 27, 96, 0.56), rgba(245, 208, 138, 0.3));
+    border-color: rgba(245, 208, 138, 0.56);
+    box-shadow: 0 2px 12px rgba(216, 27, 96, 0.3);
   }
 
-  /* Toast Confirmation for Snapshot Export */
+  /* ==========================================================================
+     MINIMAL BORDERLESS END-CREDITS FINALE (ZERO FLOWER OVERLAP)
+     ========================================================================== */
+  body.finale-active .top-bar,
+  body.finale-active #deliveryNote,
+  body.finale-active #touchHint,
+  body.finale-active #captionWrap,
+  body.finale-active #ui {
+    opacity: 0;
+    pointer-events: none;
+  }
+  body.finale-active .top-bar { transform: translateY(-10px); }
+  body.finale-active #ui { transform: translateX(-50%) translateY(14px); }
+
+  #finaleOverlay {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    padding: 54px 24px max(28px, env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.94) 0%, rgba(0, 0, 0, 0.68) 54%, rgba(0, 0, 0, 0) 100%);
+    text-align: center;
+    opacity: 0;
+    transform: translateY(14px);
+    pointer-events: none;
+    transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.25s, transform 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.25s;
+  }
+  body.finale-active #finaleOverlay {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .finale-tag {
+    font-family: "Space Mono", monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: rgba(245, 208, 138, 0.84);
+    margin-bottom: 12px;
+  }
+
+  .finale-line-1 {
+    font-family: "Playfair Display", Georgia, serif;
+    font-style: italic;
+    font-size: clamp(20px, 5.2vw, 27px);
+    font-weight: 600;
+    color: rgba(255, 245, 250, 0.96);
+    line-height: 1.35;
+    margin: 0 0 4px;
+    text-shadow: 0 4px 20px rgba(0, 0, 0, 0.95);
+  }
+
+  .finale-line-2 {
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: clamp(21px, 5.6vw, 30px);
+    font-weight: 700;
+    line-height: 1.32;
+    margin: 0 0 22px;
+    background: linear-gradient(135deg, #ffffff 0%, #ffd4e7 52%, #f5d08a 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 4px 18px rgba(216, 27, 96, 0.32));
+  }
+
+  .finale-links {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+
+  .finale-link {
+    appearance: none;
+    border: none;
+    background: none;
+    padding: 6px 4px;
+    font-family: "Space Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(245, 208, 138, 0.78);
+    cursor: pointer;
+    text-decoration: none;
+    transition: color 0.2s ease, transform 0.16s ease;
+  }
+  .finale-link:hover {
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+  .finale-sep {
+    color: rgba(245, 208, 138, 0.28);
+    font-size: 11px;
+    pointer-events: none;
+  }
+
+  /* Toast Confirmation */
   #saveToast {
     position: fixed;
-    top: 60px;
-    right: 14px;
-    z-index: 30;
+    top: 58px;
+    right: 12px;
+    z-index: 35;
     padding: 8px 14px;
     border-radius: 999px;
-    background: rgba(245, 208, 138, 0.94);
+    background: rgba(245, 208, 138, 0.96);
     color: #280a1c;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 800;
     opacity: 0;
     transform: translateY(-6px);
     pointer-events: none;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     transition: opacity 0.25s ease, transform 0.25s ease;
   }
   #saveToast.show { opacity: 1; transform: translateY(0); }
+
+  /* WebGL Unavailable Graceful Fallback */
+  #webglFallback {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+    background: #000000;
+  }
+  #webglFallback.show { display: flex; }
 </style>
 </head>
 <body>
@@ -246,8 +409,9 @@
     <a href="index.html#keepsake" class="top-pill">&larr; Keepsake</a>
   </div>
   <div class="top-group">
+    <button id="btnKeep" class="top-pill" title="Claim this flower">Keep ✦</button>
     <button id="btnSnap" class="top-pill" title="Save Wallpaper PNG">📸 Save</button>
-    <button id="btnMusic" class="top-pill" title="Toggle Birthday Music">🔊</button>
+    <button id="btnMusic" class="top-pill" title="Toggle Birthday Music"><span id="musicIcon">🔊</span><span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
   </div>
 </div>
 
@@ -279,12 +443,36 @@
   <button class="pill" data-flower="bouquet">Mixed Bouquet</button>
 </nav>
 
+<!-- Minimal Borderless End-Credits Finale Overlay -->
+<div id="finaleOverlay" aria-hidden="true">
+  <div id="finaleTag" class="finale-tag">CLAIMED BY MAGGIE AVRE &bull; STARGAZER LILY</div>
+  <p class="finale-line-1">That's everything in the vault.</p>
+  <p class="finale-line-2">Go celebrate your day, Meghana. ✨</p>
+  <div class="finale-links">
+    <button type="button" id="btnFinaleSave" class="finale-link">Save Flower 📸</button>
+    <span class="finale-sep">&bull;</span>
+    <button type="button" id="btnFinaleBack" class="finale-link">&larr; Browse Again</button>
+  </div>
+</div>
+
+<div id="webglFallback">
+  <div>
+    <h2 style="font-family:'Playfair Display',serif;color:#f5d08a;margin-bottom:10px;">3D Flower Studio Requires WebGL</h2>
+    <p style="font-size:14px;color:rgba(255,232,244,0.8);max-width:360px;line-height:1.5;">Please open this link in Chrome or Safari with WebGL enabled to explore your 8 interactive 3D flowers, Maggie Avre 💐</p>
+  </div>
+</div>
+
 <script>
 // ============================================================================
-// 0. AUDIO ENGINE (CONTINUOUS music.mp3 + GENTLE MUSIC-BOX FALLBACK)
+// 0. AUDIO ENGINE (CONTINUOUS music.mp3 + GENTLE MUSIC-BOX FALLBACK) & HAPTICS
 // ============================================================================
+function haptic(pat) {
+  try { if (navigator.vibrate) navigator.vibrate(pat); } catch (e) {}
+}
+
 const bgMusic = document.getElementById('bgMusic');
 const btnMusic = document.getElementById('btnMusic');
+const musicIcon = document.getElementById('musicIcon');
 let soundOn = true, audioUnlocked = false, synthTimer = null, actx = null;
 
 function ensureAudio() {
@@ -294,11 +482,46 @@ function ensureAudio() {
   } catch (e) {}
 }
 
+function playSoftChime(freq = 880) {
+  if (!soundOn || !actx || actx.state !== 'running') return;
+  try {
+    const now = actx.currentTime;
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq, now);
+    o.frequency.exponentialRampToValueAtTime(freq * 1.24, now + 0.08);
+    g.gain.setValueAtTime(0.045, now);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
+    o.connect(g).connect(actx.destination);
+    o.start(now); o.stop(now + 0.17);
+  } catch (e) {}
+}
+
+function playClosingChord() {
+  if (!soundOn || !actx || actx.state !== 'running') return;
+  try {
+    const now = actx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
+      const t0 = now + i * 0.075;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t0);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(0.048, t0 + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0006, t0 + 1.25);
+      o.connect(g).connect(actx.destination);
+      o.start(t0); o.stop(t0 + 1.3);
+    });
+  } catch (e) {}
+}
+
 function startFallbackMusicBox() {
   if (synthTimer) return;
   const notes = [
     [392.00, 0.36], [392.00, 0.24], [440.00, 0.56], [392.00, 0.56], [523.25, 0.56], [493.88, 1.05],
-    [392.00, 0.36], [392.00, 0.24], [440.00, 0.56], [392.00, 0.56], [587.33, 0.56], [523.25, 1.05]
+    [392.00, 0.36], [392.00, 0.24], [440.00, 0.56], [392.00, 0.56], [587.33, 0.56], [523.25, 1.05],
+    [392.00, 0.36], [392.00, 0.24], [783.99, 0.56], [659.25, 0.56], [523.25, 0.56], [493.88, 0.56], [440.00, 0.95],
+    [698.46, 0.36], [698.46, 0.24], [659.25, 0.56], [523.25, 0.56], [587.33, 0.56], [523.25, 1.25]
   ];
   let idx = 0;
   function tick() {
@@ -325,6 +548,7 @@ function unlockAndPlayMusic() {
   audioUnlocked = true;
   ensureAudio();
   if (!soundOn) return;
+  btnMusic.classList.add('now-playing');
   bgMusic.volume = 0.55;
   const p = bgMusic.play();
   if (p && p.catch) p.catch(() => startFallbackMusicBox());
@@ -337,7 +561,8 @@ btnMusic.addEventListener('click', (e) => {
   e.stopPropagation();
   ensureAudio();
   soundOn = !soundOn;
-  btnMusic.textContent = soundOn ? '🔊' : '🔇';
+  musicIcon.textContent = soundOn ? '🔊' : '🔇';
+  btnMusic.classList.toggle('now-playing', soundOn);
   if (soundOn) {
     bgMusic.volume = 0.55;
     const p = bgMusic.play();
@@ -347,16 +572,26 @@ btnMusic.addEventListener('click', (e) => {
   }
 });
 
-// Collapsible Delivery Note
+// Collapsible Option A Delivery Note
 const deliveryNote = document.getElementById('deliveryNote');
-deliveryNote.addEventListener('click', () => deliveryNote.classList.toggle('collapsed'));
+deliveryNote.addEventListener('click', () => {
+  deliveryNote.classList.toggle('collapsed');
+  haptic(10);
+});
+deliveryNote.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); deliveryNote.classList.toggle('collapsed'); }
+});
 
 // ============================================================================
-// 1. WEBGL CONTEXT, MOBILE GPU DENSITY SCALING & DETERMINISTIC MATH
+// 1. WEBGL CONTEXT, MOBILE GPU SCALING & DETERMINISTIC MATH
 // ============================================================================
 const TAU = Math.PI * 2;
 const cv = document.getElementById('gl');
-const gl = cv.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: true });
+const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+
+if (!gl) {
+  document.getElementById('webglFallback').classList.add('show');
+} else {
 
 const isMobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || Math.min(innerWidth, innerHeight) < 640;
 const DENSITY = isMobile ? 0.52 : 1.0;
@@ -654,7 +889,7 @@ function buildLilyScene() {
 }
 
 // ============================================================================
-// 4. SPECIES 2: REMBRANDT TULIP (MERGED FROM tulip.html)
+// 4. SPECIES 2: REMBRANDT TULIP
 // ============================================================================
 function tulipSurface(o) {
   const N = 140, R = new Float32Array(N + 1), Zt = new Float32Array(N + 1), PH = new Float32Array(N + 1);
@@ -1282,7 +1517,7 @@ function buildBouquetScene() {
 }
 
 // ============================================================================
-// 11. WEBGL SHADERS, BLOOM STATE MACHINE & INTERACTIVE RENDER LOOP
+// 11. PURE BOTANICAL WEBGL SHADERS (CRISP OBSIDIAN #000000 STUDIO LOOK)
 // ============================================================================
 const VS = `
 attribute vec3 aPos, aCol, aVec;
@@ -1319,18 +1554,20 @@ void main() {
   rel.y *= mix(0.14, 1.0, smoothstep(0.0, 0.85, unfurl));
   p = budAnchor + rel;
 
+  // Gentle organic botanical drift
   p += 0.042 * flow(p, uT);
   p += 0.011 * flow(p * 3.7 + 4.0, uT * 1.9);
   p += 0.0035 * vec3(sin(uT * 2.3 + s * 90.0), cos(uT * 2.9 + s * 70.0), sin(uT * 1.7 + s * 50.0));
 
   vec3 hv = aVec * uHair * (0.7 + 0.5 * sin(uT * 1.4 + s * 40.0));
-  hv += length(aVec) * 0.4 * vec3(sin(uT * 2.1 + s * 61.0), cos(uT * 1.7 + s * 47.0), sin(uT * 1.3 + s * 29.0));
+  hv += length(aVec) * 0.42 * vec3(sin(uT * 2.1 + s * 61.0), cos(uT * 1.7 + s * 47.0), sin(uT * 1.3 + s * 29.0));
   p += tip * hv * unfurl;
 
   vec3 q = uR * p;
   float w = uCamW - q.z;
   gl_Position = vec4(q.x * uF / uAsp, (q.y + uCamY) * uF, (-q.z * 0.15 - uBias) * w, w);
   gl_PointSize = uPs * (0.35 + 0.65 * unfurl) * uCamW / w;
+
   float fade = smoothstep(0.0, 0.35, b);
   vC = vec4(aCol * (0.45 + 0.55 * fade), uAlpha * fade * (1.0 - 0.45 * tip));
 }`;
@@ -1380,28 +1617,75 @@ function bindBuf(o) {
   gl.enableVertexAttribArray(loc.aSF);  gl.vertexAttribPointer(loc.aSF,  2, gl.FLOAT, false, S, 36);
 }
 
+// ============================================================================
+// 12. 8 FLOWERS METADATA & CLEAN CLAIM/FINALE CONTROLLER
+// ============================================================================
 const FLOWER_META = {
-  lily:      { title: 'Stargazer Lily',  caption: 'Starting with your absolute favorite — obviously.',                       camW: 6.4, camY: 0.24, spanY: 2.25, spanX: 2.05, build: buildLilyScene },
-  tulip:     { title: 'Rembrandt Tulip', caption: 'Peak aesthetic. Still ₹0 delivery fee.',                                  camW: 6.6, camY: 0.22, spanY: 2.30, spanX: 2.05, build: buildTulipScene },
-  rose:      { title: 'Garden Rose',     caption: 'Classic, bold, and slightly dramatic. Reminds me of someone.',             camW: 7.2, camY: 0.26, spanY: 2.65, spanX: 2.45, build: buildRoseScene },
-  spider:    { title: 'Red Spider Lily', caption: 'Rare, sharp, and a little fierce — peak Chotta Don energy.',               camW: 7.6, camY: 0.28, spanY: 2.85, spanX: 2.65, build: buildSpiderLilyScene },
-  sunflower: { title: 'Sunflower',       caption: 'For the bright, loud sunshine you bring everywhere.',                      camW: 7.4, camY: 0.26, spanY: 2.75, spanX: 2.55, build: buildSunflowerScene },
-  lavender:  { title: 'Lavender',        caption: 'Scientifically proven to calm anger. Please stare at this for 10 seconds.',camW: 7.4, camY: 0.26, spanY: 2.75, spanX: 2.45, build: buildLavenderScene },
-  hydrangea: { title: 'Hydrangea',       caption: 'Extra, colorful, and impossible to ignore.',                               camW: 7.2, camY: 0.26, spanY: 2.65, spanX: 2.45, build: buildHydrangeaScene },
-  bouquet:   { title: 'Mixed Bouquet',   caption: 'Couldn’t pick one, couldn’t deliver any — so just take the entire shop.',  camW: 7.8, camY: 0.28, spanY: 2.95, spanX: 2.75, build: buildBouquetScene }
+  lily:      { title: 'Stargazer Lily',  caption: 'Starting with your absolute favorite — obviously.',                        camW: 6.4, camY: 0.22, spanY: 2.35, spanX: 2.08, build: buildLilyScene },
+  tulip:     { title: 'Rembrandt Tulip', caption: 'Peak aesthetic. Still ₹0 delivery fee.',                                   camW: 6.6, camY: 0.20, spanY: 2.40, spanX: 2.08, build: buildTulipScene },
+  rose:      { title: 'Garden Rose',     caption: 'Classic, bold, and slightly dramatic. Reminds me of someone.',             camW: 7.2, camY: 0.24, spanY: 2.75, spanX: 2.48, build: buildRoseScene },
+  spider:    { title: 'Red Spider Lily', caption: 'Rare, sharp, and a little fierce — peak Chotta Don energy.',               camW: 7.6, camY: 0.26, spanY: 2.95, spanX: 2.68, build: buildSpiderLilyScene },
+  sunflower: { title: 'Sunflower',       caption: 'For the bright, loud sunshine you bring everywhere.',                      camW: 7.4, camY: 0.24, spanY: 2.85, spanX: 2.58, build: buildSunflowerScene },
+  lavender:  { title: 'Lavender',        caption: 'Scientifically proven to calm anger. Please stare at this for 10 seconds.',camW: 7.4, camY: 0.24, spanY: 2.85, spanX: 2.48, build: buildLavenderScene },
+  hydrangea: { title: 'Hydrangea',       caption: 'Extra, colorful, and impossible to ignore.',                               camW: 7.2, camY: 0.24, spanY: 2.75, spanX: 2.48, build: buildHydrangeaScene },
+  bouquet:   { title: 'Mixed Bouquet',   caption: 'Couldn’t pick one, couldn’t deliver any — so just take the entire shop.',  camW: 7.8, camY: 0.26, spanY: 3.05, spanX: 2.78, build: buildBouquetScene }
 };
 
 const FLOWER_KEYS = Object.keys(FLOWER_META);
 let currentFlower = 'lily';
+const visitedFlowers = new Set(['lily']);
+let finaleActive = false;
+const finaleCamY = { cur: 0.0, target: 0.0 };
+const finaleSpeed = { cur: 1.0, target: 1.0 };
+
 const captionWrap = document.getElementById('captionWrap');
 const titleEl = document.getElementById('flowerTitle');
 const captionEl = document.getElementById('flowerCaption');
+const btnKeep = document.getElementById('btnKeep');
+const finaleOverlay = document.getElementById('finaleOverlay');
+const finaleTag = document.getElementById('finaleTag');
 const bloom = { phase: 'opening', progress: 0.0, pendingKey: null, dir: 1.0 };
+
+function enterFinale() {
+  if (finaleActive) return;
+  finaleActive = true;
+  ensureAudio();
+  playClosingChord();
+  haptic([18, 28, 22]);
+  finaleTag.textContent = `CLAIMED BY MAGGIE AVRE • ${FLOWER_META[currentFlower].title.toUpperCase()}`;
+  document.body.classList.add('finale-active');
+  finaleOverlay.setAttribute('aria-hidden', 'false');
+  finaleCamY.target = 0.34;
+  finaleSpeed.target = 0.52;
+  zoom.target = clamp(zoom.target, 0.85, 1.05);
+}
+
+function exitFinale() {
+  if (!finaleActive) return;
+  finaleActive = false;
+  playSoftChime(760);
+  haptic(10);
+  document.body.classList.remove('finale-active');
+  finaleOverlay.setAttribute('aria-hidden', 'true');
+  finaleCamY.target = 0.0;
+  finaleSpeed.target = 1.0;
+}
+
+btnKeep.addEventListener('click', (e) => {
+  e.stopPropagation();
+  enterFinale();
+});
+document.getElementById('btnFinaleBack').addEventListener('click', (e) => {
+  e.stopPropagation();
+  exitFinale();
+});
 
 function applyFlowerGeometry(key) {
   const meta = FLOWER_META[key];
   if (!meta) return;
   currentFlower = key;
+  visitedFlowers.add(key);
+  if (visitedFlowers.size >= 3) btnKeep.classList.add('ready');
 
   captionWrap.classList.add('swap');
   setTimeout(() => {
@@ -1428,12 +1712,15 @@ function applyFlowerGeometry(key) {
 function transitionToFlower(key, dir = 1.0) {
   if (!FLOWER_META[key]) return;
   if (key === currentFlower && bloom.phase === 'idle') return;
+  playSoftChime(880 + FLOWER_KEYS.indexOf(key) * 45);
+  haptic(14);
   bloom.dir = dir;
   bloom.pendingKey = key;
   if (bloom.phase !== 'closing') bloom.phase = 'closing';
 }
 
 function stepFlower(delta) {
+  if (finaleActive) return;
   const idx = FLOWER_KEYS.indexOf(bloom.pendingKey || currentFlower);
   const nextIdx = (idx + delta + FLOWER_KEYS.length) % FLOWER_KEYS.length;
   transitionToFlower(FLOWER_KEYS[nextIdx], delta >= 0 ? 1.0 : -1.0);
@@ -1448,20 +1735,23 @@ document.getElementById('ui').addEventListener('click', e => {
   }
 });
 
-applyFlowerGeometry('lily');
-bloom.phase = 'opening';
-bloom.progress = 0.0;
-
-let W, H, DPR;
+let W = innerWidth, H = innerHeight, DPR = 1;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
-  cv.width = W * DPR; cv.height = H * DPR;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
   gl.viewport(0, 0, cv.width, cv.height);
 }
 addEventListener('resize', resize);
 resize();
 
+applyFlowerGeometry('lily');
+bloom.phase = 'opening';
+bloom.progress = 0.0;
+
+// ============================================================================
+// 13. CLEAN INTERACTIVE SPIN & PINCH/WHEEL ZOOM
+// ============================================================================
 const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 const zoom = { cur: 1.0, target: 1.0 };
 let isDragging = false, lastX = 0, lastY = 0, pinchDist = 0;
@@ -1472,15 +1762,17 @@ cv.addEventListener('pointerdown', e => {
   touchHint.classList.add('hide');
 });
 addEventListener('pointerup', () => { isDragging = false; });
+addEventListener('pointercancel', () => { isDragging = false; });
+
 addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse' && !isDragging) {
-    mouse.tx = (e.clientX / W) * 2 - 1;
-    mouse.ty = (e.clientY / H) * 2 - 1;
+    mouse.tx = (e.clientX / Math.max(W, 1)) * 2 - 1;
+    mouse.ty = (e.clientY / Math.max(H, 1)) * 2 - 1;
   } else if (isDragging) {
-    const dx = (e.clientX - lastX) / Math.max(W, 1), dy = (e.clientY - lastY) / Math.max(H, 1);
+    const dxPx = e.clientX - lastX, dyPx = e.clientY - lastY;
     lastX = e.clientX; lastY = e.clientY;
-    mouse.tx = clamp(mouse.tx + dx * 2.4, -1.4, 1.4);
-    mouse.ty = clamp(mouse.ty + dy * 2.4, -1.4, 1.4);
+    mouse.tx = clamp(mouse.tx + (dxPx / Math.max(W, 1)) * 2.4, -1.4, 1.4);
+    mouse.ty = clamp(mouse.ty + (dyPx / Math.max(H, 1)) * 2.4, -1.4, 1.4);
   }
 });
 
@@ -1503,31 +1795,42 @@ addEventListener('wheel', e => {
 
 let paused = false, t = 0, last = performance.now();
 addEventListener('keydown', e => {
+  if (e.key === 'Escape' && finaleActive) { exitFinale(); return; }
   if (e.key === ' ') { paused = !paused; e.preventDefault(); }
   else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); stepFlower(1); }
   else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); stepFlower(-1); }
-  else if (e.key >= '1' && e.key <= '8') {
+  else if (!finaleActive && e.key >= '1' && e.key <= '8') {
     const idx = Number(e.key) - 1, curIdx = FLOWER_KEYS.indexOf(currentFlower);
     transitionToFlower(FLOWER_KEYS[idx], idx >= curIdx ? 1.0 : -1.0);
   }
 });
 
-// Save Current 3D Angle as Signed Wallpaper PNG
-document.getElementById('btnSnap').addEventListener('click', (e) => {
-  e.stopPropagation();
+// ============================================================================
+// 14. SIGNED PURE-BLACK WALLPAPER SNAPSHOT EXPORT
+// ============================================================================
+function exportFlowerPNG() {
+  playSoftChime(1080);
+  haptic(20);
+
   const snap = document.createElement('canvas');
   snap.width = cv.width; snap.height = cv.height;
   const c = snap.getContext('2d');
-  const g = c.createRadialGradient(snap.width * 0.5, snap.height * 0.44, 40, snap.width * 0.5, snap.height * 0.5, Math.max(snap.width, snap.height) * 0.72);
-  g.addColorStop(0, '#1a0826'); g.addColorStop(0.56, '#09030f'); g.addColorStop(1, '#030106');
-  c.fillStyle = g; c.fillRect(0, 0, snap.width, snap.height);
+
+  c.fillStyle = '#000000';
+  c.fillRect(0, 0, snap.width, snap.height);
   c.drawImage(cv, 0, 0);
 
   const fs = Math.max(18, Math.round(snap.width * 0.022));
-  c.fillStyle = 'rgba(245, 208, 138, 0.85)';
+  const padX = Math.round(fs * 1.2), padY = Math.round(fs * 1.15);
+  c.fillStyle = 'rgba(245, 208, 138, 0.88)';
   c.font = `italic 600 ${fs}px "Playfair Display", Georgia, serif`;
   c.textAlign = 'right';
-  c.fillText(`For Maggie Avre • Jan 06`, snap.width - Math.round(fs * 1.2), snap.height - Math.round(fs * 1.1));
+  c.fillText('For Maggie Avre • Jan 06', snap.width - padX, snap.height - padY);
+
+  c.fillStyle = 'rgba(255, 236, 246, 0.62)';
+  c.font = `700 ${Math.round(fs * 0.58)}px "Space Mono", monospace`;
+  c.textAlign = 'left';
+  c.fillText(FLOWER_META[currentFlower].title.toUpperCase(), padX, snap.height - padY);
 
   const link = document.createElement('a');
   link.download = `Maggie-Avre-${currentFlower}.png`;
@@ -1537,12 +1840,27 @@ document.getElementById('btnSnap').addEventListener('click', (e) => {
   const toast = document.getElementById('saveToast');
   toast.classList.add('show');
   setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+document.getElementById('btnSnap').addEventListener('click', (e) => {
+  e.stopPropagation();
+  exportFlowerPNG();
+});
+document.getElementById('btnFinaleSave').addEventListener('click', (e) => {
+  e.stopPropagation();
+  exportFlowerPNG();
 });
 
+// ============================================================================
+// 15. MAIN ANIMATION LOOP (PURE BLACK WEBGL STUDIO)
+// ============================================================================
 function frameLoop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
-  if (!paused) t += dt;
+
+  finaleCamY.cur += (finaleCamY.target - finaleCamY.cur) * Math.min(1, dt * 3.8);
+  finaleSpeed.cur += (finaleSpeed.target - finaleSpeed.cur) * Math.min(1, dt * 3.2);
+  if (!paused) t += dt * finaleSpeed.cur;
 
   if (bloom.phase === 'closing') {
     bloom.progress = Math.max(0.0, bloom.progress - dt / 0.42);
@@ -1559,7 +1877,7 @@ function frameLoop(now) {
   mouse.y += (mouse.ty - mouse.y) * 0.06;
   zoom.cur += (zoom.target - zoom.cur) * 0.08;
 
-  const ay = Math.sin(t * 0.23) * 0.10 + mouse.x * 0.32;
+  const ay = Math.sin(t * 0.23) * 0.10 + mouse.x * 0.34;
   const ax = Math.sin(t * 0.17 + 1.0) * 0.04 + mouse.y * 0.18;
   const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
   const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
@@ -1569,7 +1887,7 @@ function frameLoop(now) {
   const baseF = Math.min(meta.camW / meta.spanY, (meta.camW * asp) / meta.spanX);
 
   gl.depthMask(true);
-  gl.clearColor(0, 0, 0, 0);
+  gl.clearColor(0, 0, 0, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.depthFunc(gl.LEQUAL);
@@ -1578,7 +1896,7 @@ function frameLoop(now) {
   gl.uniform1f(U.uT, t);
   gl.uniform1f(U.uAsp, asp);
   gl.uniform1f(U.uCamW, meta.camW);
-  gl.uniform1f(U.uCamY, meta.camY);
+  gl.uniform1f(U.uCamY, meta.camY + finaleCamY.cur);
   gl.uniform1f(U.uF, baseF * zoom.cur);
   gl.uniform1f(U.uPs, Math.max(1.55, (Math.min(cv.height, cv.width * 1.2) / 900) * (isMobile ? 2.65 : 2.25) * Math.sqrt(zoom.cur)));
   gl.uniform1f(U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55));
@@ -1596,13 +1914,15 @@ function frameLoop(now) {
   gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
 
-  if (B.conn.n > 0) { gl.uniform1f(U.uAlpha, 0.2); bindBuf(B.conn); gl.drawArrays(gl.LINES, 0, B.conn.n); }
+  if (B.conn.n > 0) { gl.uniform1f(U.uAlpha, 0.22); bindBuf(B.conn); gl.drawArrays(gl.LINES, 0, B.conn.n); }
   if (B.fil.n > 0)  { gl.uniform1f(U.uAlpha, 0.88); gl.uniform1f(U.uBias, 0.002); bindBuf(B.fil); gl.drawArrays(gl.LINES, 0, B.fil.n); }
   if (B.hair.n > 0) { gl.uniform1f(U.uAlpha, 0.72); gl.uniform1f(U.uBias, 0.004); bindBuf(B.hair); gl.drawArrays(gl.LINES, 0, B.hair.n); }
 
   requestAnimationFrame(frameLoop);
 }
 requestAnimationFrame(frameLoop);
+
+} // end if (gl)
 </script>
 </body>
 </html>
