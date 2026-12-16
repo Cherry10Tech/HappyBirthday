@@ -769,11 +769,18 @@ const NightGradeShader = {
       c = mix(c, c * vec3(1.02, 0.74, 0.66) * 0.82, uDusk);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       // HDR preserves bright values > 1.0 directly; non-HDR fallback protects emissive highlights > 0.72
-      vec3 moonHDR = mix(c, vec3(l), 0.42) * uTint + max(c - 1.0, 0.0) * 0.62;
+      vec3 moonHDR = mix(c, vec3(l), 0.42) * uTint + max(c - 1.0, 0.0) * 0.52;
       float hi = smoothstep(0.68, 0.96, max(c.r, max(c.g, c.b)));
-      vec3 moonLDR = mix(mix(c, vec3(l), 0.42) * uTint, c * 1.18, hi);
+      vec3 moonLDR = mix(mix(c, vec3(l), 0.42) * uTint, c * 1.15, hi);
       vec3 moon = mix(moonLDR, moonHDR, uIsHDR);
       vec3 col = mix(c, moon, uNight);
+      // Soft HDR highlight ceiling before Bloom: keeps golden letters & stars luminous while preventing white-out haze
+      float mx = max(col.r, max(col.g, col.b));
+      if (mx > 1.35) {
+        float ex = (mx - 1.35) / 1.85;
+        float capped = 1.35 + 0.85 * (ex / (1.0 + ex));
+        col *= capped / mx;
+      }
       float vig = smoothstep(0.96, 0.34, length(vUv - 0.5));
       col *= mix(0.72, 1.0, vig);
       gl_FragColor = vec4(col, tex.a);
@@ -782,7 +789,7 @@ const NightGradeShader = {
 const nightPass = new ShaderPass(NightGradeShader);
 composer.addPass(nightPass);
 
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), canHDR ? 0.50 : 0.38, 0.64, canHDR ? 0.82 : 0.72);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), canHDR ? 0.30 : 0.24, 0.42, canHDR ? 0.92 : 0.78);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
@@ -1304,7 +1311,7 @@ function buildNightFlowers(tex) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `varying float vA; void main(){ float d = length(gl_PointCoord - 0.5); float core = smoothstep(0.5, 0.0, d); core *= core;
-      gl_FragColor = vec4(vec3(1.0, 0.86, 0.38) * core * vA * 14.0, 1.0); }`
+      gl_FragColor = vec4(vec3(1.0, 0.82, 0.34) * core * vA * 4.2, 1.0); }`
   });
   const o = new THREE.Points(g, m); o.frustumCulled = false; scene.add(o);
 }
@@ -1312,11 +1319,11 @@ function buildNightFlowers(tex) {
 // ============================================================================
 // 8. FIREFLY GOLDEN STARS + CRISP TWO-LINE SKY MESSAGE: "Happie Birthday" / "Maggie"
 // ============================================================================
-const GHOSTS = 5, MAX_TEXT = IS_MOBILE ? 5800 : 7500, STAR_PTS = 48;
-// Floating golden 4-point fairy stars framing the sky message: [right, up, depth, size, order]
+const GHOSTS = 4, MAX_TEXT = IS_MOBILE ? 2200 : 2900, STAR_PTS = 24;
+// Delicate golden 4-point stars framing the upper/outer sky (never crowding the words): [right, up, depth, size, order]
 const STARS = [
-  [-1.38, 2.55, 6.7, 0.28, 0], [1.22, 2.75, 7.2, 0.30, 1], [-1.52, 0.62, 6.4, 0.23, 2], [1.48, 0.72, 6.6, 0.24, 3],
-  [0.10, 3.08, 7.8, 0.24, 4], [-0.72, 0.28, 5.9, 0.19, 5], [0.85, 0.34, 6.1, 0.20, 6], [-1.85, 1.65, 7.5, 0.22, 7]
+  [-1.58, 2.70, 6.8, 0.21, 0], [-0.30, 3.05, 7.4, 0.18, 1], [-1.95, 1.55, 7.2, 0.17, 2],
+  [1.72, 0.80, 6.8, 0.19, 3], [-1.42, 0.68, 6.5, 0.17, 4], [1.45, 2.55, 7.2, 0.18, 5]
 ];
 
 const fireflyGeo = new THREE.BufferGeometry();
@@ -1336,12 +1343,12 @@ const fireflyMat = new THREE.ShaderMaterial({
       vec3 s = aS.xyz;
       vec3 wander = position + vec3(sin(t * (0.3 + s.x * 0.4) + s.y * 40.0) * 0.6, sin(t * (0.5 + s.z * 0.5) + s.x * 20.0) * 0.25, cos(t * (0.35 + s.y * 0.3) + s.z * 30.0) * 0.6);
       float g = smoothstep(0.0, 1.0, (t - aTime.x) / (1.45 + s.y * 0.55));
-      float pulse = 1.0 + 0.10 * sin(t * 3.2 + aS.w * aTime.y) * aS.w;
-      float driftY = sin((t - aTime.y) * 0.55 + s.x * 6.28) * 0.14 * aS.w;
+      float pulse = 1.0 + 0.08 * sin(t * 2.8 + aS.w * aTime.y) * aS.w;
+      float driftY = sin((t - aTime.y) * 0.55 + s.x * 6.28) * 0.10 * aS.w;
       vec3 tgt = aCenter + aOff * pulse + vec3(0.0, driftY, 0.0)
-               + vec3(sin(t * 2.1 + s.x * 50.0), sin(t * 1.7 + s.y * 50.0), 0.0) * 0.006;
+               + vec3(sin(t * 2.0 + s.x * 50.0), sin(t * 1.6 + s.y * 50.0), 0.0) * 0.004;
       float a = s.z * 6.2832 + g * 4.0;
-      vec3 curl = (uR * cos(a) + vec3(0.0, 1.0, 0.0) * sin(a)) * sin(g * 3.1416) * (0.45 + s.x * 0.55);
+      vec3 curl = (uR * cos(a) + vec3(0.0, 1.0, 0.0) * sin(a)) * sin(g * 3.1416) * (0.42 + s.x * 0.5);
       return mix(wander, tgt, g) + curl;
     }
     void main(){
@@ -1350,21 +1357,23 @@ const fireflyMat = new THREE.ShaderMaterial({
       vec4 mv = viewMatrix * vec4(at(t), 1.0);
       float g = smoothstep(0.0, 1.0, (uT - aTime.x) / 1.55);
       float flying = sin(g * 3.1416);
-      float blink = mix(pow(max(0.0, sin(uT * (1.3 + aS.x * 1.5) + aS.z * 60.0)), 3.0), 0.90 + 0.10 * sin(uT * 3.6 + aS.x * 30.0), g);
+      float blink = mix(pow(max(0.0, sin(uT * (1.3 + aS.x * 1.5) + aS.z * 60.0)), 3.0), 0.88 + 0.12 * sin(uT * 3.2 + aS.x * 30.0), g);
       float wake = smoothstep(0.3 + aS.y * 0.35, 0.55 + aS.y * 0.35, uNight);
-      vA = wake * (0.18 + 0.82 * blink) * (k < 0.5 ? 1.0 : flying * pow(1.0 - k / ${GHOSTS}.0, 2.0) * 0.72) * smoothstep(0.6, 2.0, -mv.z);
+      vA = wake * (0.20 + 0.80 * blink) * (k < 0.5 ? 1.0 : flying * pow(1.0 - k / ${GHOSTS}.0, 2.2) * 0.55) * smoothstep(0.6, 2.0, -mv.z);
       vStar = aS.w;
-      gl_PointSize = min((k < 0.5 ? 4.8 + aS.w * 0.8 : 2.9) * uPx * 7.2 / max(1.0, -mv.z) * (1.0 + 0.35 * (1.0 - g)), 15.0 * uPx);
+      float baseSz = k < 0.5 ? (2.6 - aS.w * 0.35) : 1.7;
+      gl_PointSize = min(baseSz * uPx * 6.4 / max(1.0, -mv.z) * (1.0 + 0.30 * (1.0 - g)), 7.2 * uPx);
       gl_Position = projectionMatrix * mv;
     }`,
   fragmentShader: /* glsl */ `
     varying float vA, vStar;
     void main(){
       float d = length(gl_PointCoord - 0.5);
-      float core = smoothstep(0.5, 0.0, d); core = core * core;
-      // Warm luminous gold-ivory for words, soft sparkling champagne-gold for 4-point stars
-      vec3 col = mix(vec3(1.0, 0.89, 0.54), vec3(1.0, 0.96, 0.78), vStar);
-      gl_FragColor = vec4(col * core * vA * 11.5, 1.0);
+      float core = smoothstep(0.5, 0.0, d); core = core * core * core;
+      // Rich warm amber-gold for crisp readable words, soft champagne-gold for framing stars
+      vec3 col = mix(vec3(1.0, 0.76, 0.28), vec3(1.0, 0.90, 0.56), vStar);
+      float gain = mix(1.85, 1.45, vStar);
+      gl_FragColor = vec4(col * core * vA * gain, 1.0);
     }`
 });
 const fireflyPoints = new THREE.Points(fireflyGeo, fireflyMat);
@@ -1378,45 +1387,39 @@ async function populateFireflyMessage() {
   const Rvec = new THREE.Vector3(-F.z, 0, F.x), Uvec = new THREE.Vector3(0, 1, 0);
   fireflyMat.uniforms.uR.value.copy(Rvec);
 
-  // Dynamically size text so both lines sit big, crisp & centered in the dark night sky
+  // Dynamically size text so both lines sit crisp, airy & centered in the dark night sky
   const asp = W / Math.max(1, H);
   const vFovRad = THREE.MathUtils.degToRad(camera.fov);
   const visW = 2 * Math.tan(vFovRad / 2) * 7.0 * asp;
-  const desiredWorldW = Math.min(3.85, visW * 0.84);
-  const C = E.clone().addScaledVector(F, 7.0).addScaledVector(Uvec, asp < 0.8 ? 1.56 : 1.48);
+  const desiredWorldW = Math.min(3.85, visW * 0.85);
+  const C = E.clone().addScaledVector(F, 7.0).addScaledVector(Uvec, asp < 0.8 ? 1.62 : 1.54);
 
   const cv2 = document.createElement('canvas');
   cv2.width = 1400; cv2.height = 580;
   const cx = cv2.getContext('2d');
   cx.fillStyle = '#ffffff';
-  cx.strokeStyle = '#ffffff';
-  cx.lineJoin = 'round';
   cx.textAlign = 'center';
   cx.textBaseline = 'alphabetic';
 
   const line1 = 'Happie Birthday';
   const line2 = 'Maggie';
-  cx.font = '188px "Great Vibes", cursive, serif';
-  cx.lineWidth = 7.0;
+  cx.font = '184px "Great Vibes", cursive, serif';
   const w1 = cx.measureText(line1).width;
-  cx.strokeText(line1, 700, 226);
-  cx.fillText(line1, 700, 226);
+  cx.fillText(line1, 700, 218);
 
-  cx.font = '226px "Great Vibes", cursive, serif';
-  cx.lineWidth = 8.0;
+  cx.font = '220px "Great Vibes", cursive, serif';
   const w2 = cx.measureText(line2).width;
-  cx.strokeText(line2, 700, 456);
   cx.fillText(line2, 700, 456);
 
   const maxLineW = Math.max(w1, w2, 420);
   const scale = desiredWorldW / maxLineW;
   const img = cx.getImageData(0, 0, cv2.width, cv2.height).data;
   const Rn = rng(2024), pts = [];
-  const stepPx = 3;
+  const stepPx = 4;
   for (let y = 0; y < cv2.height; y += stepPx) {
     for (let x = 0; x < cv2.width; x += stepPx) {
-      if (img[(y * cv2.width + x) * 4 + 3] > 120) {
-        pts.push([x + (Rn() - 0.5) * 1.4, y + (Rn() - 0.5) * 1.4]);
+      if (img[(y * cv2.width + x) * 4 + 3] > 145) {
+        pts.push([x + (Rn() - 0.5) * 1.1, y + (Rn() - 0.5) * 1.1]);
       }
     }
   }
@@ -1424,32 +1427,32 @@ async function populateFireflyMessage() {
 
   const items = [];
   for (const [x, y] of pts) {
-    const off = new THREE.Vector3().addScaledVector(Rvec, (x - 700) * scale).addScaledVector(Uvec, -(y - 300) * scale);
+    const off = new THREE.Vector3().addScaledVector(Rvec, (x - 700) * scale).addScaledVector(Uvec, -(y - 302) * scale);
     const isSecondLine = y > 286;
     const xNorm = Math.min(1, Math.max(0, (x - 700 + maxLineW / 2) / maxLineW));
     const tStart = (isSecondLine ? 16.0 : 14.6) + xNorm * 1.45 + Rn() * 0.25;
     items.push([C, off, 0, tStart, 999]);
   }
 
-  // Crisp glowing 4-point diamond stars & twinkling sparkle cores around the message (zero hearts!)
+  // Delicate 4-point celestial sparkle stars framing the edges cleanly (zero hearts, zero overlap)
   const sScaleX = Math.min(1.05, Math.max(0.55, asp / 0.85));
   for (const [r, u, d, sz, ord] of STARS) {
     const sc = E.clone().addScaledVector(F, d).addScaledVector(Rvec, r * sScaleX).addScaledVector(Uvec, u);
     const t0 = 13.1 + ord * 0.34;
     for (let i = 0; i < STAR_PTS; i++) {
       let sxOff, syOff;
-      if (i < 8) {
-        // Bright twinkling inner diamond core
-        const a = (i / 8) * Math.PI * 2;
-        const cr = sz * 0.14 * (0.4 + Rn() * 0.6);
-        sxOff = Math.cos(a) * cr;
-        syOff = Math.sin(a) * cr;
+      if (i < 4) {
+        const a = (i / 4) * Math.PI * 2;
+        sxOff = Math.cos(a) * sz * 0.08;
+        syOff = Math.sin(a) * sz * 0.08;
       } else {
-        // 4-point celestial starburst rays
-        const a = ((i - 8) / (STAR_PTS - 8)) * Math.PI * 2;
-        const ray = sz * (0.20 + 0.80 * Math.pow(Math.abs(Math.cos(2.0 * a)), 2.4));
-        sxOff = Math.cos(a) * ray;
-        syOff = Math.sin(a) * ray * 1.12;
+        // 4 crisp thin starburst rays along +X, -X, +Y, -Y
+        const arm = (i - 4) % 4;
+        const step = (Math.floor((i - 4) / 4) + 1) / Math.ceil((STAR_PTS - 4) / 4);
+        const ang = arm * (Math.PI / 2);
+        const len = sz * step * (arm % 2 === 1 ? 1.25 : 0.92);
+        sxOff = Math.cos(ang) * len;
+        syOff = Math.sin(ang) * len;
       }
       const off = new THREE.Vector3().addScaledVector(Rvec, sxOff).addScaledVector(Uvec, syOff);
       items.push([sc, off, 1, t0 + Rn() * 0.45, t0 + 1.8]);
