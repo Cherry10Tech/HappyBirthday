@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Happy Birthday Meghana • Jan 06</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23180a22'/%3E%3Cpath d='M32 8 C35 23 41 29 56 32 C41 35 35 41 32 56 C29 41 23 35 8 32 C23 29 29 23 32 8 Z' fill='%23f5d08a'/%3E%3Ccircle cx='32' cy='32' r='4.5' fill='%23ff73ac'/%3E%3C/svg%3E" />
   <meta property="og:title" content="Jan 06 • Private Vault for Meghana" />
@@ -51,12 +54,14 @@
       color: #ffffff;
       font-family: var(--font-sans);
       overflow-x: hidden;
+      overscroll-behavior: none;
       -webkit-font-smoothing: antialiased;
       -webkit-tap-highlight-color: transparent;
     }
 
     body.lock-scroll {
       overflow: hidden;
+      height: 100vh;
       height: 100dvh;
     }
 
@@ -91,8 +96,8 @@
 
     #globalSoundBtn {
       position: fixed;
-      top: 14px;
-      right: 14px;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
       z-index: 1200;
       padding: 8px 13px;
       border-radius: 999px;
@@ -124,7 +129,7 @@
     /* Move sound button to top-left in Stage 3 so top-right holds Replay / <- Party */
     #globalSoundBtn.keepsake-pos {
       right: auto;
-      left: 14px;
+      left: calc(14px + env(safe-area-inset-left));
       background: rgba(18, 8, 26, 0.8);
       border-color: rgba(245, 208, 138, 0.36);
       color: var(--rose-gold);
@@ -289,10 +294,11 @@
        ========================================================================== */
     #stage-countdown {
       position: relative;
+      min-height: 100vh;
       min-height: 100dvh;
       width: 100%;
       background: radial-gradient(circle at 50% 14%, #281038 0%, var(--velvet-plum) 46%, var(--velvet-dark) 100%);
-      padding: 68px 14px 72px;
+      padding: calc(68px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(72px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
     }
 
     #stage-countdown.active {
@@ -580,8 +586,8 @@
     /* Single Discreet Corner Lock Button */
     #secretLockBtn {
       position: fixed;
-      right: 16px;
-      bottom: 16px;
+      right: calc(16px + env(safe-area-inset-right));
+      bottom: calc(16px + env(safe-area-inset-bottom));
       z-index: 30;
       width: 34px;
       height: 34px;
@@ -696,6 +702,7 @@
       position: fixed;
       inset: 0;
       width: 100vw;
+      height: 100vh;
       height: 100dvh;
       background: #000000;
       z-index: 200;
@@ -716,8 +723,8 @@
 
     .lily-hud-tl {
       position: fixed;
-      top: 20px;
-      left: 20px;
+      top: calc(20px + env(safe-area-inset-top));
+      left: calc(20px + env(safe-area-inset-left));
       z-index: 20;
       pointer-events: none;
     }
@@ -734,8 +741,8 @@
 
     #btnReplayLily {
       position: fixed;
-      top: 14px;
-      right: 126px;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(126px + env(safe-area-inset-right));
       z-index: 26;
       width: 34px;
       height: 34px;
@@ -769,8 +776,8 @@
 
     .lily-hud-bl {
       position: fixed;
-      left: 20px;
-      bottom: 18px;
+      left: calc(20px + env(safe-area-inset-left));
+      bottom: calc(18px + env(safe-area-inset-bottom));
       z-index: 20;
       pointer-events: none;
       transition: opacity 0.8s ease;
@@ -781,7 +788,7 @@
 
     .lily-drag-hint {
       position: fixed;
-      top: 52px;
+      top: calc(52px + env(safe-area-inset-top));
       left: 50%;
       transform: translateX(-50%);
       z-index: 20;
@@ -821,7 +828,7 @@
 
     .lily-banner {
       position: fixed;
-      bottom: 120px;
+      bottom: calc(120px + env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%) translateY(10px);
       z-index: 22;
@@ -860,7 +867,7 @@
     .lily-cta-wrap {
       position: fixed;
       left: 50%;
-      bottom: 54px;
+      bottom: calc(54px + env(safe-area-inset-bottom));
       transform: translateX(-50%) translateY(14px);
       z-index: 25;
       opacity: 0;
@@ -1772,6 +1779,7 @@
       position: fixed;
       inset: 0;
       width: 100vw;
+      height: 100vh;
       height: 100dvh;
       background: radial-gradient(circle at 50% 36%, #1c0a29 0%, #0a0411 56%, #050209 100%);
       color: #ffffff;
@@ -1801,8 +1809,8 @@
 
     .keepsake-top-controls {
       position: fixed;
-      top: 14px;
-      right: 14px;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
       z-index: 50;
       display: flex;
       align-items: center;
@@ -1828,9 +1836,10 @@
       z-index: 12;
       width: 100%;
       max-width: 472px;
+      min-height: 100vh;
       min-height: 100dvh;
       margin: 0 auto;
-      padding: 66px 16px 38px;
+      padding: calc(66px + env(safe-area-inset-top)) 16px calc(38px + env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -2117,6 +2126,7 @@
     }
     #lightboxImg {
       max-width: 88vw;
+      max-height: 74vh;
       max-height: 74dvh;
       border-radius: 18px;
       border: 2px solid rgba(245, 208, 138, 0.62);
@@ -2298,7 +2308,7 @@
 
     /* Biometric "Chotta Don" Scanner Overlay */
     #stage-scanner {
-      position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 310;
+      position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 310;
       background: radial-gradient(circle at 50% 42%, #240c36 0%, #0b0413 60%, #040108 100%);
       overflow: hidden;
     }
@@ -2891,12 +2901,60 @@
       background: linear-gradient(145deg, #fff8e7 0%, #ffeef5 100%);
       border: 1.5px dashed rgba(180, 83, 9, 0.45);
     }
+
+    /* Safe-area spacing for Party scroll & Lightbox buttons */
+    .party-main {
+      padding-top: calc(72px + env(safe-area-inset-top));
+      padding-bottom: calc(80px + env(safe-area-inset-bottom));
+    }
+    #lightboxClose {
+      top: calc(16px + env(safe-area-inset-top));
+      right: calc(16px + env(safe-area-inset-right));
+    }
+    #lightboxCounter {
+      top: calc(20px + env(safe-area-inset-top));
+      left: calc(18px + env(safe-area-inset-left));
+    }
+
+    /* Dismissible In-App Browser Nudge (Shown ONLY in WhatsApp/IG/FB WebViews — zero spoilers) */
+    #inAppBanner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: rgba(245, 208, 138, 0.14);
+      border: 1px solid rgba(245, 208, 138, 0.48);
+      color: #fff6dc;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+      text-align: left;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    #inAppBanner.show { display: flex; }
+    #inAppDismiss {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff6dc;
+      font-size: 15px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
   </style>
 </head>
 <body>
 
   <!-- Continuous Background Music (Drops in cleanly when candles blow out) -->
-  <audio id="bgMusic" loop preload="auto"></audio>
+  <audio id="bgMusic" loop preload="auto" playsinline></audio>
 
   <!-- Global Sound / Music Toggle -->
   <button id="globalSoundBtn" aria-label="Toggle Sound"><span id="soundLbl">Sound On 🔊</span><span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
@@ -2928,6 +2986,10 @@
     </div>
 
     <div class="vault-wrap">
+      <div id="inAppBanner" role="status">
+        <span>For sound &amp; full screen, tap <strong>⋮</strong> or <strong>Share</strong> &rarr; <strong>Open in Safari / Chrome</strong> ✨</span>
+        <button id="inAppDismiss" type="button" aria-label="Dismiss">&times;</button>
+      </div>
       <div id="galaMainCard" class="vault-card gala-main">
         <div class="vault-pill">JAN 06 &bull; PRIVATE CELEBRATION VAULT</div>
         <h1 class="vault-title">Something Special is Unlocking for <span>Meghana</span></h1>
@@ -3396,7 +3458,7 @@
         </div>
 
         <!-- Leaked Audio Evidence Vinyl Player (Auto-hides cleanly if voice.mp3 isn't uploaded) -->
-        <audio id="voiceNoteAudio" preload="metadata"></audio>
+        <audio id="voiceNoteAudio" preload="metadata" playsinline></audio>
         <div id="vinylVoiceWrap" class="vinyl-voice-wrap">
           <button id="btnPlayVoice" class="turntable-btn" type="button" aria-label="Play Leaked Audio Track">
             <div class="vinyl-disc">
@@ -3582,7 +3644,7 @@
         <input id="photoPickerInput" type="file" multiple accept="image/*" style="display:none;" />
       </div>
 
-      <a id="btnDigitalFlowers" href="flowers.html" class="btn-flowers-encore">One Last Gift: Take These Digital Flowers 💐</a>
+      <a id="btnDigitalFlowers" href="flowers.html" class="btn-flowers-encore">Take Your Digital Flowers 💐</a>
 
 
     </div>
@@ -3666,10 +3728,59 @@
     const $ = (sel) => document.querySelector(sel);
     const $$ = (sel) => document.querySelectorAll(sel);
 
-    /* Cheeky Away-Tab Title Switch */
+    const IS_IOS = /(iPad|iPhone|iPod)/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    function saveCanvasImage(cvs, filename, title = filename) {
+      const triggerDownload = (url, revoke = false) => {
+        const a = document.createElement('a');
+        a.download = filename;
+        a.href = url;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (revoke) setTimeout(() => URL.revokeObjectURL(url), 4000);
+      };
+      const isTouchMobile = IS_IOS || /Mobi|Android/i.test(navigator.userAgent);
+      if (isTouchMobile && cvs.toBlob && navigator.share && navigator.canShare) {
+        cvs.toBlob((blob) => {
+          if (!blob) { triggerDownload(cvs.toDataURL('image/png')); return; }
+          try {
+            const file = new File([blob], filename, { type: 'image/png' });
+            if (navigator.canShare({ files: [file] })) {
+              navigator.share({ files: [file], title }).catch((err) => {
+                if (!err || err.name !== 'AbortError') triggerDownload(URL.createObjectURL(blob), true);
+              });
+              return;
+            }
+          } catch (e) {}
+          triggerDownload(URL.createObjectURL(blob), true);
+        }, 'image/png');
+        return;
+      }
+      triggerDownload(cvs.toDataURL('image/png'));
+    }
+
+    let motionPermAsked = false;
+    function requestMotionPermission() {
+      if (motionPermAsked) return;
+      motionPermAsked = true;
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          DeviceOrientationEvent.requestPermission().catch(() => {});
+        }
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          DeviceMotionEvent.requestPermission().catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    /* Cheeky Away-Tab Title Switch + Clean Background Audio Pause/Resume */
     const BASE_DOC_TITLE = document.title;
+    let voiceWasPlayingOnHide = false;
     document.addEventListener('visibilitychange', () => {
       document.title = document.hidden ? 'Hey Maggie Avre, come back ✨' : BASE_DOC_TITLE;
+      if (typeof SoundFX !== 'undefined' && SoundFX.handleVisibility) {
+        SoundFX.handleVisibility(document.hidden);
+      }
     });
 
     const IS_MOBILE = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || Math.min(window.innerWidth, window.innerHeight) < 640;
@@ -3713,6 +3824,8 @@
       let usingSynthMelody = false;
       let synthTimer = null;
       let pausedForVoice = false;
+      let bgPrimed = false;
+      let bgFadeVol = 0;
       let fadeIv = null;
       let tickFlip = false;
       let lastRustle = 0;
@@ -3795,22 +3908,57 @@
         if (enabled) chime(840);
       }
 
+      function primeBgMusic() {
+        ensure();
+        if (bgPrimed || musicRequested || usingSynthMelody) return;
+        bgPrimed = true;
+        try {
+          bgMusic.muted = true;
+          const p = bgMusic.play();
+          if (p && p.then) {
+            p.then(() => {
+              if (!musicRequested) {
+                bgMusic.pause();
+                try { bgMusic.currentTime = 0; } catch (e) {}
+              }
+              bgMusic.muted = false;
+            }).catch(() => {
+              bgPrimed = false;
+              bgMusic.muted = false;
+            });
+          } else {
+            bgMusic.muted = false;
+          }
+        } catch (e) {
+          bgPrimed = false;
+          bgMusic.muted = false;
+        }
+      }
+
       function startBgMusic() {
         ensure();
         musicRequested = true;
         if (!enabled) enabled = true;
+        bgMusic.muted = false;
+        if (fadeIv) { clearInterval(fadeIv); fadeIv = null; }
         syncBtn();
         try {
-          bgMusic.volume = 0;
+          if (IS_IOS) {
+            const p = bgMusic.play();
+            if (p && p.catch) p.catch(() => startSynthMelody());
+            return;
+          }
+          bgFadeVol = 0;
+          try { bgMusic.volume = 0; } catch (e) {}
           const p = bgMusic.play();
           if (p && p.then) {
             p.then(() => {
-              let v = 0;
-              const iv = setInterval(() => {
-                v = Math.min(0.85, v + 0.05);
-                bgMusic.volume = v;
-                if (v >= 0.85 || !enabled) clearInterval(iv);
-              }, 85);
+              fadeIv = setInterval(() => {
+                if (!enabled || pausedForVoice || document.hidden) { clearInterval(fadeIv); fadeIv = null; return; }
+                bgFadeVol = Math.min(0.85, bgFadeVol + 0.055);
+                try { bgMusic.volume = bgFadeVol; } catch (e) {}
+                if (bgFadeVol >= 0.85) { clearInterval(fadeIv); fadeIv = null; }
+              }, 80);
             }).catch(() => startSynthMelody());
           } else {
             startSynthMelody();
@@ -4033,34 +4181,65 @@
         o.start(now + 0.01); o.stop(now + 0.19);
       }
 
-      /* Smoothly fades out & pauses music.mp3 (and synth fallback) while voice.mp3 plays so two songs never clash! */
+      /* Smoothly fades out & pauses music.mp3 (instant pause on iOS where audio.volume is read-only!) */
       function pauseForVoice(shouldPause) {
         pausedForVoice = shouldPause;
         if (fadeIv) { clearInterval(fadeIv); fadeIv = null; }
         if (!musicRequested || usingSynthMelody) return;
 
         if (shouldPause) {
+          if (IS_IOS) { bgMusic.pause(); return; }
+          let steps = 0;
+          let cur = typeof bgFadeVol === 'number' && bgFadeVol > 0 ? bgFadeVol : 0.85;
           fadeIv = setInterval(() => {
-            const v = Math.max(0, bgMusic.volume - 0.08);
-            bgMusic.volume = v;
-            if (v <= 0.01) {
+            steps++;
+            cur = Math.max(0, cur - 0.12);
+            bgFadeVol = cur;
+            try { bgMusic.volume = cur; } catch (e) {}
+            if (cur <= 0.01 || steps >= 10) {
               bgMusic.pause();
               clearInterval(fadeIv);
               fadeIv = null;
             }
-          }, 35);
-        } else if (enabled) {
-          bgMusic.volume = 0;
-          bgMusic.play().then(() => {
-            fadeIv = setInterval(() => {
-              const v = Math.min(0.85, bgMusic.volume + 0.06);
-              bgMusic.volume = v;
-              if (v >= 0.85 || !enabled || pausedForVoice) {
-                clearInterval(fadeIv);
-                fadeIv = null;
-              }
-            }, 45);
-          }).catch(() => {});
+          }, 30);
+        } else if (enabled && !document.hidden) {
+          bgMusic.muted = false;
+          if (IS_IOS) { bgMusic.play().catch(() => {}); return; }
+          bgFadeVol = 0;
+          try { bgMusic.volume = 0; } catch (e) {}
+          const p = bgMusic.play();
+          if (p && p.then) {
+            p.then(() => {
+              fadeIv = setInterval(() => {
+                if (!enabled || pausedForVoice || document.hidden) { clearInterval(fadeIv); fadeIv = null; return; }
+                bgFadeVol = Math.min(0.85, bgFadeVol + 0.08);
+                try { bgMusic.volume = bgFadeVol; } catch (e) {}
+                if (bgFadeVol >= 0.85) { clearInterval(fadeIv); fadeIv = null; }
+              }, 45);
+            }).catch(() => {});
+          }
+        }
+      }
+
+      function handleVisibility(isHidden) {
+        const vAudio = $('#voiceNoteAudio');
+        if (isHidden) {
+          if (fadeIv) { clearInterval(fadeIv); fadeIv = null; }
+          if (vAudio && !vAudio.paused) {
+            voiceWasPlayingOnHide = true;
+            vAudio.pause();
+          }
+          if (!bgMusic.paused) bgMusic.pause();
+          if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {});
+        } else {
+          if (enabled && ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+          if (voiceWasPlayingOnHide) {
+            voiceWasPlayingOnHide = false;
+            if (enabled && vAudio) vAudio.play().catch(() => {});
+          } else if (musicRequested && enabled && !pausedForVoice && !usingSynthMelody) {
+            bgMusic.muted = false;
+            bgMusic.play().catch(() => {});
+          }
         }
       }
 
@@ -4121,7 +4300,7 @@
         src.start(now);
       }
 
-      return { ensure, setEnabled, toggle, startBgMusic, pauseForVoice, scanPulse, vinylCrackle, fireworkBurstSfx, tickTock, chime, confettiWhoosh, bloomChime, partyExplosion, relightBoing, shutterClick, balloonPop, scratchRustle, blowOutCelebration, stampThud };
+      return { ensure, setEnabled, toggle, primeBgMusic, startBgMusic, pauseForVoice, handleVisibility, scanPulse, vinylCrackle, fireworkBurstSfx, tickTock, chime, confettiWhoosh, bloomChime, partyExplosion, relightBoing, shutterClick, balloonPop, scratchRustle, blowOutCelebration, stampThud };
     })();
 
     $('#globalSoundBtn').addEventListener('click', (e) => {
@@ -4221,6 +4400,15 @@
 
     function initStage0() {
       logVaultEvent('visit', 'Opened Stage 0 Countdown');
+
+      // Show gentle non-blocking nudge ONLY inside WhatsApp/IG/FB in-app browsers
+      const isInApp = /WhatsApp|Instagram|FBAN|FBAV|FB_IAB|Line\/|Twitter|Snapchat/i.test(navigator.userAgent || '');
+      const inAppEl = $('#inAppBanner');
+      if (isInApp && inAppEl) {
+        inAppEl.classList.add('show');
+        const dis = $('#inAppDismiss');
+        if (dis) dis.addEventListener('click', () => inAppEl.classList.remove('show'));
+      }
 
       // Time-of-Day Aware IST Greeting (100% Spoiler-Free)
       function updateTodGreeting() {
@@ -4501,6 +4689,7 @@
       }
 
       function proceedToUnlock() {
+        try { sessionStorage.setItem('jan06_unlocked', '1'); } catch (e) {}
         clearInterval(cdTimerId);
         cancelAnimationFrame(cdAnimId);
         const fl = $('#lightsOnFlash');
@@ -6317,6 +6506,7 @@
     });
 
     $('#btnEnterParty').addEventListener('click', () => {
+      SoundFX.primeBgMusic();
       SoundFX.chime(1046.5);
       cancelAnimationFrame(lilyRaf);
       cancelAnimationFrame(lilyConfettiRaf);
@@ -6598,10 +6788,7 @@
       c.fillText('CLAIMED ✓ • APPROVED', 0, 12);
       c.restore();
 
-      const link = document.createElement('a');
-      link.download = 'Chotta-Don-Immunity-Pass.png';
-      link.href = snap.toDataURL('image/png');
-      link.click();
+      saveCanvasImage(snap, 'Chotta-Don-Immunity-Pass.png', 'Chotta Don Immunity Pass');
     }
 
     function initCake() {
@@ -6843,13 +7030,13 @@
         micMsg.textContent = message;
       }
 
-      btnHelper.addEventListener('click', () => enableHoldFallback('Press and hold steadily to blow out all 5 candles!'));
-      btnHold.addEventListener('pointerdown', (e) => { e.preventDefault(); SoundFX.ensure(); holding = true; });
+      btnHelper.addEventListener('click', () => { SoundFX.primeBgMusic(); enableHoldFallback('Press and hold steadily to blow out all 5 candles!'); });
+      btnHold.addEventListener('pointerdown', (e) => { e.preventDefault(); SoundFX.primeBgMusic(); holding = true; });
       window.addEventListener('pointerup', () => { holding = false; });
       window.addEventListener('pointercancel', () => { holding = false; });
 
       btnMic.addEventListener('click', async () => {
-        SoundFX.ensure(); micMsg.classList.remove('err');
+        SoundFX.primeBgMusic(); micMsg.classList.remove('err');
         dimOverlay.classList.add('active');
         cakeCard.classList.add('lit-focus');
 
@@ -6942,7 +7129,7 @@
             }
           }
         }
-        canvas.addEventListener('pointerdown', (e) => { drawing = true; canvas.setPointerCapture(e.pointerId); scratch(e); });
+        canvas.addEventListener('pointerdown', (e) => { drawing = true; try { canvas.setPointerCapture(e.pointerId); } catch (err) {} scratch(e); });
         canvas.addEventListener('pointermove', (e) => { if (drawing) scratch(e); });
         canvas.addEventListener('pointerup', () => { drawing = false; check(); });
       });
@@ -7362,6 +7549,7 @@
 
       function triggerUnwrap() {
         if (opened) return;
+        requestMotionPermission();
         opened = true;
         box.classList.add('unwrapped');
         lbl.textContent = 'UNWRAPPED! ✨';
@@ -7390,10 +7578,11 @@
 
       slider.addEventListener('pointerdown', (e) => {
         if (opened) return;
+        requestMotionPermission();
         SoundFX.ensure(); dragging = true;
         maxDrag = Math.max(120, slider.clientWidth - 48);
         startX = e.clientX - curX;
-        slider.setPointerCapture(e.pointerId);
+        try { slider.setPointerCapture(e.pointerId); } catch (err) {}
       });
       slider.addEventListener('pointermove', (e) => { if (dragging && !opened) setPos(e.clientX - startX); });
       slider.addEventListener('pointerup', () => { if (dragging && !opened) { dragging = false; if (curX < maxDrag * 0.84) setPos(0); } });
@@ -7502,6 +7691,7 @@
 
       if (loadedPhotos.length === 0) {
         grid.className = 'bento-grid count-4';
+        testBtn.style.display = 'inline-flex';
         testBtn.classList.remove('subtle');
         ['FEATURED MEMORY ✨', 'MOMENT 02 🌸', 'MOMENT 03 ✨', 'MOMENT 04 🌸'].forEach((lbl) => {
           const tile = document.createElement('div');
@@ -7515,7 +7705,7 @@
 
       const list = loadedPhotos.slice(0, 4);
       grid.className = `bento-grid count-${list.length}`;
-      testBtn.classList.add('subtle');
+      testBtn.style.display = 'none';
 
       list.forEach((item, idx) => {
         const tile = document.createElement('div');
@@ -7886,10 +8076,7 @@
       c.font = '700 20px "Space Mono", monospace';
       c.fillText('JAN 06 • HAPPY BIRTHDAY MEGHANA', 540, fy + 1212);
 
-      const link = document.createElement('a');
-      link.download = 'Meghana-Birthday-Keepsake.png';
-      link.href = snap.toDataURL('image/png');
-      link.click();
+      saveCanvasImage(snap, 'Meghana-Birthday-Keepsake.png', 'Meghana Birthday Keepsake');
     });
 
     /* ==========================================================================
@@ -7897,7 +8084,10 @@
        ========================================================================== */
     window.onload = function () {
       initStage0();
-      if (window.location.hash === '#keepsake') {
+      let unlockedSession = false;
+      try { unlockedSession = sessionStorage.getItem('jan06_unlocked') === '1'; } catch (e) {}
+      const pastTarget = Date.now() >= new Date(CONFIG.TARGET_ISO).getTime();
+      if (window.location.hash === '#keepsake' && (unlockedSession || pastTarget)) {
         clearInterval(cdTimerId);
         cancelAnimationFrame(cdAnimId);
         switchStage('#stage-keepsake', 3);
