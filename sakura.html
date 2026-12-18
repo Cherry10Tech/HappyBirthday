@@ -281,8 +281,6 @@
 <body>
 
 <div id="pageCurtain" aria-hidden="true"></div>
-<audio id="bgMusic" loop preload="auto"></audio>
-
 <div class="top-bar">
   <div class="top-group">
     <a id="btnBackGarden" href="garden.html" class="top-pill">&larr; Garden</a>
@@ -331,7 +329,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // ============================================================================
-// 0. PAGE CURTAIN, AWAY-TAB TITLE & DEDICATED flowers.mp3 AUDIO (WITH FALLBACKS)
+// 0. PAGE CURTAIN, AWAY-TAB TITLE & BESPOKE JAPANESE PENTATONIC SAKURA SOUNDSCAPE
 // ============================================================================
 const pageCurtain = document.getElementById('pageCurtain');
 requestAnimationFrame(() => requestAnimationFrame(() => pageCurtain.classList.add('clear')));
@@ -355,33 +353,28 @@ function smoothNavigate(url) {
   setTimeout(() => { window.location.href = url; }, 430);
 }
 
-const TRACK_QUEUE = ['flowers.mp3', 'music.mp3'];
-let trackIdx = 0, usingSynth = false, soundOn = true, audioUnlocked = false;
-let actx = null, synthTimer = null;
-const bgMusic = document.getElementById('bgMusic');
+let soundOn = true, audioUnlocked = false;
+let actx = null, skMaster = null, skEcho = null, skBuilt = false;
+let sakuraStageAmt = 0; // 0 = emerald code phase, 1 = full pink blossom canopy
 const btnMusic = document.getElementById('btnMusic');
 const musicIcon = document.getElementById('musicIcon');
-
-bgMusic.src = TRACK_QUEUE[0];
-bgMusic.addEventListener('error', () => {
-  if (trackIdx + 1 < TRACK_QUEUE.length) {
-    trackIdx++;
-    bgMusic.src = TRACK_QUEUE[trackIdx];
-    if (audioUnlocked && soundOn) {
-      bgMusic.volume = 0.55;
-      bgMusic.play().catch(() => { usingSynth = true; startFallbackMusicBox(); });
-    }
-  } else {
-    usingSynth = true;
-    if (audioUnlocked && soundOn) startFallbackMusicBox();
-  }
-});
 
 function ensureAudio() {
   try {
     if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
     if (actx.state === 'suspended') actx.resume();
   } catch (e) {}
+}
+
+function makePan(val) {
+  if (actx.createStereoPanner) {
+    const p = actx.createStereoPanner();
+    p.pan.value = val;
+    return p;
+  }
+  const g = actx.createGain();
+  g.gain.value = 1;
+  return g;
 }
 
 function playSoftChime(freq = 880) {
@@ -394,95 +387,188 @@ function playSoftChime(freq = 880) {
     o.frequency.exponentialRampToValueAtTime(freq * 1.24, now + 0.08);
     g.gain.setValueAtTime(0.042, now);
     g.gain.exponentialRampToValueAtTime(0.0008, now + 0.16);
-    o.connect(g).connect(actx.destination);
+    o.connect(g).connect(skEcho || actx.destination);
     o.start(now); o.stop(now + 0.17);
   } catch (e) {}
 }
 
+/* Warm Japanese Koto / Harp Pluck Voice */
+function pluckKoto(freq, amp = 0.055, dur = 2.4, panVal = 0) {
+  if (!soundOn || !actx || actx.state !== 'running' || !skEcho) return;
+  const now = actx.currentTime;
+  const pan = makePan(panVal);
+  pan.connect(skEcho);
+
+  const lpf = actx.createBiquadFilter();
+  lpf.type = 'lowpass';
+  lpf.frequency.setValueAtTime(Math.min(4800, freq * 4.5), now);
+  lpf.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.3), now + dur * 0.75);
+  lpf.connect(pan);
+
+  const g = actx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(amp, now + 0.014);
+  g.gain.exponentialRampToValueAtTime(amp * 0.28, now + 0.45);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+  g.connect(lpf);
+
+  // Fundamental + gentle octave/fifth overtone for authentic string warmth
+  const o1 = actx.createOscillator(), o2 = actx.createOscillator();
+  o1.type = 'triangle'; o1.frequency.setValueAtTime(freq * 1.006, now);
+  o1.frequency.exponentialRampToValueAtTime(freq, now + 0.06);
+  o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2.0, now);
+  const g2 = actx.createGain(); g2.gain.value = 0.24;
+  o1.connect(g); o2.connect(g2).connect(g);
+  o1.start(now); o2.start(now);
+  o1.stop(now + dur + 0.08); o2.stop(now + dur + 0.08);
+}
+
+/* Lush Dmaj9 Sakura Harp Finale Swell */
 function playClosingChord() {
   if (!soundOn || !actx || actx.state !== 'running') return;
   try {
-    const now = actx.currentTime;
-    [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => {
-      const t0 = now + i * 0.085;
-      const o = actx.createOscillator(), g = actx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(f, t0);
-      g.gain.setValueAtTime(0.001, t0);
-      g.gain.linearRampToValueAtTime(0.045, t0 + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.0006, t0 + 1.35);
-      o.connect(g).connect(actx.destination);
-      o.start(t0); o.stop(t0 + 1.4);
+    [293.66, 440.00, 554.37, 659.25, 739.99, 880.00, 1174.66].forEach((f, i) => {
+      setTimeout(() => pluckKoto(f, 0.052, 3.4, (i - 3) * 0.22), i * 115);
     });
   } catch (e) {}
 }
 
-function startFallbackMusicBox() {
-  if (synthTimer) return;
-  const notes = [
-    [392.00, 0.38], [392.00, 0.26], [440.00, 0.58], [392.00, 0.58], [523.25, 0.58], [493.88, 1.08],
-    [392.00, 0.38], [392.00, 0.26], [440.00, 0.58], [392.00, 0.58], [587.33, 0.58], [523.25, 1.08],
-    [392.00, 0.38], [392.00, 0.26], [783.99, 0.58], [659.25, 0.58], [523.25, 0.58], [493.88, 0.58], [440.00, 0.96],
-    [698.46, 0.38], [698.46, 0.26], [659.25, 0.58], [523.25, 0.58], [587.33, 0.58], [523.25, 1.25]
-  ];
-  let idx = 0;
-  function tick() {
-    if (soundOn && actx && actx.state === 'running') {
-      const [f, d] = notes[idx++ % notes.length];
-      const now = actx.currentTime;
-      const o = actx.createOscillator(), g = actx.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(f, now);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.032, now + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + d * 0.94);
-      o.connect(g).connect(actx.destination);
-      o.start(now); o.stop(now + d);
-      synthTimer = setTimeout(tick, d * 1000);
-    } else {
-      synthTimer = setTimeout(tick, 500);
+/* Bespoke Japanese Pentatonic Sakura Soundscape (D major Yo Pentatonic: D E F# A B) */
+function buildSakuraSoundscape() {
+  if (skBuilt || !actx) return;
+  skBuilt = true;
+  try {
+    skMaster = actx.createGain();
+    skMaster.gain.value = 0;
+    skMaster.connect(actx.destination);
+
+    // Spacious stereo reverb/echo bus
+    skEcho = actx.createGain();
+    skEcho.gain.value = 0.9;
+    skEcho.connect(skMaster);
+    const dL = actx.createDelay(1.2); dL.delayTime.value = 0.41;
+    const dR = actx.createDelay(1.2); dR.delayTime.value = 0.59;
+    const fL = actx.createBiquadFilter(); fL.type = 'lowpass'; fL.frequency.value = 2200;
+    const fR = actx.createBiquadFilter(); fR.type = 'lowpass'; fR.frequency.value = 1950;
+    const fbL = actx.createGain(); fbL.gain.value = 0.38;
+    const fbR = actx.createGain(); fbR.gain.value = 0.38;
+    const wL = actx.createGain(); wL.gain.value = 0.36;
+    const wR = actx.createGain(); wR.gain.value = 0.36;
+    const pL = makePan(-0.62), pR = makePan(0.62);
+    skEcho.connect(dL).connect(fL).connect(wL).connect(pL).connect(skMaster);
+    fL.connect(fbL).connect(dR);
+    skEcho.connect(dR).connect(fR).connect(wR).connect(pR).connect(skMaster);
+    fR.connect(fbR).connect(dL);
+
+    // 1. Subtle velvety night breeze beneath the falling sakura petals
+    const len = actx.sampleRate * 3;
+    const nb = actx.createBuffer(1, len, actx.sampleRate);
+    const d = nb.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      last = (last + 0.018 * (Math.random() * 2 - 1)) / 1.018;
+      d[i] = last * 2.8;
     }
-  }
-  tick();
+    const air = actx.createBufferSource(); air.buffer = nb; air.loop = true; air.start(0);
+    const af = actx.createBiquadFilter(); af.type = 'bandpass'; af.frequency.value = 340; af.Q.value = 0.7;
+    const ag = actx.createGain(); ag.gain.value = 0.075;
+    air.connect(af).connect(ag).connect(skMaster);
+
+    // 2. Slow dreamy Japanese ambient pad (Dmaj9 -> Bm9 -> Gmaj7 -> A6)
+    const pads = [
+      [146.83, 220.00, 293.66, 369.99],
+      [123.47, 185.00, 246.94, 329.63],
+      [196.00, 246.94, 293.66, 369.99],
+      [220.00, 277.18, 329.63, 440.00]
+    ];
+    let padIdx = 0;
+    const playPad = () => {
+      if (soundOn && actx && actx.state === 'running') {
+        const now = actx.currentTime;
+        const freqs = pads[padIdx++ % pads.length];
+        const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 680;
+        lp.connect(skMaster);
+        freqs.forEach((f, i) => {
+          const o = actx.createOscillator(), g = actx.createGain();
+          o.type = i === 0 ? 'sine' : 'triangle';
+          o.frequency.setValueAtTime(f, now);
+          o.detune.value = i % 2 === 0 ? -3.5 : 3.5;
+          const peak = (i === 0 ? 0.044 : 0.020) * (0.55 + 0.45 * sakuraStageAmt);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(peak, now + 2.6);
+          g.gain.setValueAtTime(peak, now + 4.8);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 8.0);
+          o.connect(g).connect(lp);
+          o.start(now); o.stop(now + 8.2);
+        });
+      }
+      setTimeout(playPad, 6800);
+    };
+    setTimeout(playPad, 250);
+
+    // 3. Poetic Japanese Pentatonic Koto Melody (begins as crystalline code chimes, blossoms into full koto phrases)
+    const melody = [
+      [587.33, 1100], [659.25, 850], [739.99, 1300], [880.00, 950], [739.99, 1600],
+      [587.33, 950], [493.88, 1200], [440.00, 1750],
+      [587.33, 1000], [739.99, 900], [880.00, 1250], [987.77, 1000], [1174.66, 1850],
+      [880.00, 1050], [739.99, 1150], [659.25, 1900]
+    ];
+    let mIdx = 0;
+    const playPhraseNote = () => {
+      if (soundOn && actx && actx.state === 'running') {
+        const [f, wait] = melody[mIdx++ % melody.length];
+        const pan = Math.sin(mIdx * 0.9) * 0.55;
+        if (sakuraStageAmt < 0.25) {
+          // Ethereal glass-code harmonic shimmer during green wireframe growth
+          pluckKoto(f * 1.5, 0.026, 2.2, pan);
+        } else {
+          // Warm full koto melody once bark & pink blossoms open
+          pluckKoto(f, 0.048, 2.7, pan);
+          if (mIdx % 4 === 0) pluckKoto(f * 0.5, 0.032, 3.2, -pan * 0.5);
+        }
+        setTimeout(playPhraseNote, wait + Math.random() * 240);
+      } else {
+        setTimeout(playPhraseNote, 600);
+      }
+    };
+    setTimeout(playPhraseNote, 700);
+  } catch (e) {}
 }
 
-function playActiveTrack() {
-  if (usingSynth) { startFallbackMusicBox(); return; }
-  bgMusic.volume = 0.55;
-  const p = bgMusic.play();
-  if (p && p.catch) {
-    p.catch(() => {
-      if (trackIdx + 1 < TRACK_QUEUE.length) {
-        trackIdx++;
-        bgMusic.src = TRACK_QUEUE[trackIdx];
-        bgMusic.play().catch(() => { usingSynth = true; startFallbackMusicBox(); });
-      } else {
-        usingSynth = true;
-        startFallbackMusicBox();
-      }
-    });
-  }
+function setSakuraAudioLevel(on) {
+  if (!skMaster || !actx) return;
+  const now = actx.currentTime;
+  skMaster.gain.cancelScheduledValues(now);
+  skMaster.gain.setValueAtTime(skMaster.gain.value, now);
+  skMaster.gain.linearRampToValueAtTime(on ? 0.85 : 0.0, now + 1.0);
 }
 
 function unlockAudio() {
   if (audioUnlocked) return;
   audioUnlocked = true;
   ensureAudio();
+  buildSakuraSoundscape();
   if (!soundOn) return;
   btnMusic.classList.add('now-playing');
-  playActiveTrack();
+  setSakuraAudioLevel(true);
 }
 ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(ev => {
   addEventListener(ev, unlockAudio, { once: true, passive: true });
 });
 
+try {
+  ensureAudio();
+  if (actx && actx.state === 'running') unlockAudio();
+} catch (e) {}
+
 btnMusic.addEventListener('click', (e) => {
   e.stopPropagation();
   ensureAudio();
+  buildSakuraSoundscape();
   soundOn = !soundOn;
   musicIcon.textContent = soundOn ? '🔊' : '🔇';
   btnMusic.classList.toggle('now-playing', soundOn);
-  if (soundOn) playActiveTrack();
-  else bgMusic.pause();
+  setSakuraAudioLevel(soundOn);
 });
 
 document.getElementById('btnBackGarden').addEventListener('click', (e) => { e.preventDefault(); smoothNavigate('garden.html'); });
@@ -906,6 +992,7 @@ function setTime(liveT) {
   U.uGrow.value = grow_ * 1.02;
   U.uWood.value = wood * 1.02;
   U.uBloom.value = blo * 1.12;
+  sakuraStageAmt = clamp(wood * 0.45 + blo * 0.55, 0, 1);
 
   if (!manual) {
     const portraitPad = W < H ? 3.2 : 0.0;
