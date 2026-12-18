@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <title>Her Garden • For Maggie Avre</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23180a22'/%3E%3Cpath d='M32 8 C35 23 41 29 56 32 C41 35 35 41 32 56 C29 41 23 35 8 32 C23 29 29 23 32 8 Z' fill='%23f5d08a'/%3E%3Ccircle cx='32' cy='32' r='4.5' fill='%23ff73ac'/%3E%3C/svg%3E" />
 <meta name="theme-color" content="#000000" />
@@ -21,6 +24,7 @@
     user-select: none;
     -webkit-user-select: none;
     touch-action: none;
+    overscroll-behavior: none;
   }
 
   canvas#gl {
@@ -80,9 +84,9 @@
   /* Top Minimal Glass Controls */
   .top-bar {
     position: fixed;
-    top: 12px;
-    left: 12px;
-    right: 12px;
+    top: calc(12px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
     z-index: 30;
     display: flex;
     align-items: center;
@@ -131,8 +135,9 @@
     0% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 rgba(245, 208, 138, 0); }
     100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 20px rgba(245, 208, 138, 0.45); }
   }
-  @media (max-width: 430px) {
-    .top-pill { height: 34px; padding: 0 10px; font-size: 11px; }
+  @media (max-width: 460px) {
+    .top-pill { height: 34px; padding: 0 9px; font-size: 11px; }
+    .hide-xs { display: none; }
   }
 
   .eq-bars {
@@ -173,7 +178,7 @@
   }
   #rClock {
     position: absolute;
-    top: 62px;
+    top: calc(62px + env(safe-area-inset-top));
     left: 0; right: 0;
     font-family: "Space Mono", monospace;
     font-size: 13px;
@@ -185,7 +190,7 @@
   }
   #rTitle {
     position: absolute;
-    top: clamp(92px, 16vh, 155px);
+    top: calc(clamp(92px, 16vh, 155px) + env(safe-area-inset-top));
     left: 20px; right: 20px;
     text-shadow: 0 2px 24px rgba(52, 18, 0, 0.52), 0 1px 4px rgba(0, 0, 0, 0.3);
     opacity: 0;
@@ -296,6 +301,79 @@
     background: #000000;
   }
   #webglFallback.show { display: flex; }
+
+  #saveToast {
+    position: fixed;
+    top: calc(58px + env(safe-area-inset-top));
+    right: calc(12px + env(safe-area-inset-right));
+    z-index: 35;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(245, 208, 138, 0.96);
+    color: #280a1c;
+    font-size: 12px;
+    font-weight: 800;
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+  #saveToast.show { opacity: 1; transform: translateY(0); }
+
+  /* Tap-for-Sound Nudge (auto-hides once WebAudio enters 'running') */
+  #soundNudge {
+    position: fixed;
+    left: 50%;
+    bottom: calc(max(22px, env(safe-area-inset-bottom)) + 58px);
+    transform: translateX(-50%);
+    z-index: 29;
+    padding: 7px 14px;
+    border-radius: 999px;
+    background: rgba(14, 7, 20, 0.78);
+    border: 1px solid rgba(245, 208, 138, 0.52);
+    color: #fde68a;
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    animation: nudgePulse 2.2s ease-in-out infinite alternate;
+  }
+  #soundNudge.show { opacity: 1; pointer-events: auto; cursor: pointer; }
+  @keyframes nudgePulse { 0% { box-shadow: 0 0 0 rgba(245,208,138,0); } 100% { box-shadow: 0 0 18px rgba(245,208,138,0.42); } }
+
+  /* Cinema / Fullscreen Mode */
+  #cinemaExit {
+    position: fixed;
+    top: calc(14px + env(safe-area-inset-top));
+    right: calc(14px + env(safe-area-inset-right));
+    z-index: 40;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(14, 7, 20, 0.52);
+    border: 1px solid rgba(245, 208, 138, 0.35);
+    color: rgba(245, 208, 138, 0.92);
+    font-size: 11px;
+    font-weight: 700;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  .top-bar, #reelOverlay, #endBar, #timelineBar { transition: opacity 0.5s ease; }
+  body.cinema-mode #cinemaExit { opacity: 0.72; pointer-events: auto; }
+  body.cinema-mode .top-bar,
+  body.cinema-mode #endBar,
+  body.cinema-mode #soundNudge,
+  body.cinema-mode #timelineBar {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
 </style>
 <script type="importmap">
 {
@@ -320,10 +398,14 @@
   </div>
   <div class="top-group">
     <button id="btnReplayTop" class="top-pill" title="Replay Journey">↻</button>
+    <button id="btnSnap" class="top-pill" title="Save Wallpaper PNG">📸 <span class="hide-xs">Save</span></button>
+    <button id="btnFull" class="top-pill" title="Fullscreen / Cinema View" aria-label="Fullscreen">⛶</button>
     <button id="btnMusic" class="top-pill" title="Toggle Sound"><span id="musicIcon">🔊</span><span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
     <a id="btnSakura" href="sakura.html" class="top-pill" title="One Last Bloom">One Last Bloom &rarr;</a>
   </div>
 </div>
+<button id="cinemaExit" type="button" aria-label="Exit Fullscreen">Exit ⛶</button>
+<div id="saveToast">Wallpaper Saved ✨</div>
 
 <canvas id="gl"></canvas>
 
@@ -337,8 +419,11 @@
   </div>
 </div>
 
+<button id="soundNudge" type="button">Tap for garden soundscape 🔊</button>
+
 <div id="endBar">
   <button id="btnReplayEnd" type="button" class="end-replay">↻ Replay</button>
+  <button id="btnSaveEnd" type="button" class="end-replay">📸 Save</button>
   <a id="btnSakuraEnd" href="sakura.html" class="end-cta">One Last Bloom &rarr;</a>
 </div>
 
@@ -372,9 +457,84 @@ window.addEventListener('pageshow', () => {
 
 function haptic(pat) { try { if (navigator.vibrate) navigator.vibrate(pat); } catch (e) {} }
 
+const IS_IOS = /(iPad|iPhone|iPod)/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function saveCanvasImage(cvs, filename, title = filename) {
+  const triggerDownload = (url, revoke = false) => {
+    const a = document.createElement('a');
+    a.download = filename;
+    a.href = url;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (revoke) setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+  const isTouchMobile = IS_IOS || /Mobi|Android/i.test(navigator.userAgent);
+  if (isTouchMobile && cvs.toBlob && navigator.share && navigator.canShare) {
+    cvs.toBlob((blob) => {
+      if (!blob) { triggerDownload(cvs.toDataURL('image/png')); return; }
+      try {
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title }).catch((err) => {
+            if (!err || err.name !== 'AbortError') triggerDownload(URL.createObjectURL(blob), true);
+          });
+          return;
+        }
+      } catch (e) {}
+      triggerDownload(URL.createObjectURL(blob), true);
+    }, 'image/png');
+    return;
+  }
+  triggerDownload(cvs.toDataURL('image/png'));
+}
+
 const BASE_DOC_TITLE = document.title;
+const soundNudge = document.getElementById('soundNudge');
+function syncSoundNudge() {
+  if (!soundNudge) return;
+  const needTap = soundOn && (!actx || actx.state !== 'running');
+  soundNudge.classList.toggle('show', needTap);
+}
+
 document.addEventListener('visibilitychange', () => {
   document.title = document.hidden ? 'Hey Maggie Avre, come back ✨' : BASE_DOC_TITLE;
+  if (document.hidden) {
+    if (actx && actx.state === 'running') actx.suspend().catch(() => {});
+  } else if (audioUnlocked && soundOn && actx && actx.state === 'suspended') {
+    actx.resume().then(syncSoundNudge).catch(() => {});
+  }
+});
+
+// Fullscreen + iOS Cinema Mode Controller
+const cinemaExit = document.getElementById('cinemaExit');
+const btnFull = document.getElementById('btnFull');
+function setCinemaMode(on, syncNative = true) {
+  document.body.classList.toggle('cinema-mode', on);
+  if (btnFull) btnFull.textContent = on ? '×' : '⛶';
+  if (!syncNative) return;
+  try {
+    const docEl = document.documentElement;
+    if (on) {
+      const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+      if (req && !document.fullscreenElement && !document.webkitFullscreenElement) {
+        Promise.resolve(req.call(docEl)).catch(() => {});
+      }
+    } else {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex && (document.fullscreenElement || document.webkitFullscreenElement)) {
+        Promise.resolve(ex.call(document)).catch(() => {});
+      }
+    }
+  } catch (e) {}
+}
+btnFull.addEventListener('click', (e) => { e.stopPropagation(); haptic(12); setCinemaMode(!document.body.classList.contains('cinema-mode')); });
+cinemaExit.addEventListener('click', (e) => { e.stopPropagation(); haptic(10); setCinemaMode(false); });
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => {
+  document.addEventListener(ev, () => {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement && document.body.classList.contains('cinema-mode')) {
+      setCinemaMode(false, false);
+    }
+  });
 });
 
 function smoothNavigate(url) {
@@ -464,7 +624,7 @@ function buildGardenSoundscape() {
     birdGain.gain.value = 1.0;
     birdGain.connect(ambMaster);
     const chirp = () => {
-      if (soundOn && actx && actx.state === 'running' && birdGain.gain.value > 0.06) {
+      if (!document.hidden && soundOn && actx && actx.state === 'running' && birdGain.gain.value > 0.06) {
         const t0 = actx.currentTime;
         const notes = 2 + Math.floor(Math.random() * 4);
         const base = 2400 + Math.random() * 1900;
@@ -493,7 +653,7 @@ function buildGardenSoundscape() {
     cricketGain.gain.value = 0.0;
     cricketGain.connect(ambMaster);
     const cricketPulse = () => {
-      if (soundOn && actx && actx.state === 'running' && cricketGain.gain.value > 0.04) {
+      if (!document.hidden && soundOn && actx && actx.state === 'running' && cricketGain.gain.value > 0.04) {
         const t0 = actx.currentTime;
         const pan = makePan(Math.random() * 1.6 - 0.8);
         pan.connect(cricketGain);
@@ -522,7 +682,7 @@ function buildGardenSoundscape() {
     ];
     let chordIdx = 0;
     const playPadChord = () => {
-      if (soundOn && actx && actx.state === 'running') {
+      if (!document.hidden && soundOn && actx && actx.state === 'running') {
         const now = actx.currentTime;
         const freqs = chords[chordIdx++ % chords.length];
         const lpf = actx.createBiquadFilter();
@@ -552,7 +712,7 @@ function buildGardenSoundscape() {
     const nightScale = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66];
     let noteStep = 0;
     const playGardenChime = () => {
-      if (soundOn && actx && actx.state === 'running') {
+      if (!document.hidden && soundOn && actx && actx.state === 'running') {
         const now = actx.currentTime;
         const isNight = currentNightAmt > 0.35;
         const pool = isNight ? nightScale : dayScale;
@@ -590,23 +750,25 @@ function setAmbienceLevel(on) {
 }
 
 function unlockAudio() {
-  if (audioUnlocked) return;
   audioUnlocked = true;
   ensureAudio();
   buildGardenSoundscape();
-  if (!soundOn) return;
+  if (!soundOn) { syncSoundNudge(); return; }
   btnMusic.classList.add('now-playing');
   setAmbienceLevel(true);
+  setTimeout(syncSoundNudge, 160);
 }
 ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(ev => {
-  addEventListener(ev, unlockAudio, { once: true, passive: true });
+  addEventListener(ev, unlockAudio, { passive: true });
 });
+soundNudge.addEventListener('click', (e) => { e.stopPropagation(); unlockAudio(); });
 
 // Try automatic warm start if browser permits WebAudio on navigation
 try {
   ensureAudio();
   if (actx && actx.state === 'running') unlockAudio();
 } catch (e) {}
+setTimeout(syncSoundNudge, 450);
 
 btnMusic.addEventListener('click', (e) => {
   e.stopPropagation();
@@ -616,6 +778,7 @@ btnMusic.addEventListener('click', (e) => {
   musicIcon.textContent = soundOn ? '🔊' : '🔇';
   btnMusic.classList.toggle('now-playing', soundOn);
   setAmbienceLevel(soundOn);
+  syncSoundNudge();
 });
 
 document.getElementById('btnBackFlowers').addEventListener('click', (e) => { e.preventDefault(); smoothNavigate('flowers.html'); });
@@ -774,7 +937,7 @@ function camPose(t, pos, look, fwd = new THREE.Vector3()) {
 const canvas = document.getElementById('gl');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
 } catch (err) {
   document.getElementById('webglFallback').classList.add('show');
   loaderOverlay.classList.add('done');
@@ -799,18 +962,34 @@ scene.add(sunLight);
 scene.add(sunLight.target);
 
 // Post-processing: 16-bit HDR (HalfFloatType) RenderTarget so fireflies, moon & night blooms glow above 1.0!
-const canHDR = renderer.capabilities.isWebGL2 && (
+let canHDR = renderer.capabilities.isWebGL2 && (
   renderer.extensions.has('EXT_color_buffer_float') ||
   renderer.extensions.has('EXT_color_buffer_half_float')
 );
 const rtDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-const hdrRT = canHDR
-  ? new THREE.WebGLRenderTarget(Math.max(1, Math.round(W * rtDpr)), Math.max(1, Math.round(H * rtDpr)), {
+let hdrRT = undefined;
+if (canHDR) {
+  try {
+    const testRT = new THREE.WebGLRenderTarget(Math.max(1, Math.round(W * rtDpr)), Math.max(1, Math.round(H * rtDpr)), {
       type: THREE.HalfFloatType,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter
-    })
-  : undefined;
+    });
+    renderer.setRenderTarget(testRT);
+    const glCtx = renderer.getContext();
+    const ok = glCtx.checkFramebufferStatus(glCtx.FRAMEBUFFER) === glCtx.FRAMEBUFFER_COMPLETE;
+    renderer.setRenderTarget(null);
+    if (ok) {
+      hdrRT = testRT;
+    } else {
+      testRT.dispose();
+      canHDR = false;
+    }
+  } catch (e) {
+    renderer.setRenderTarget(null);
+    canHDR = false;
+  }
+}
 
 const composer = new EffectComposer(renderer, hdrRT);
 composer.addPass(new RenderPass(scene, camera));
@@ -1565,10 +1744,15 @@ const moonFz = endFwd.x * Math.sin(moonYaw) + endFwd.z * Math.cos(moonYaw);
 
 let simTime = 0, realTime = 0, endedShown = false, ready = false;
 const lookOffset = { x: 0, y: 0, tx: 0, ty: 0 };
-let dragging = false, lastPx = 0, lastPy = 0;
+let dragging = false, lastPx = 0, lastPy = 0, downPx = 0, downPy = 0;
 
-canvas.addEventListener('pointerdown', (e) => { dragging = true; lastPx = e.clientX; lastPy = e.clientY; });
-addEventListener('pointerup', () => { dragging = false; });
+canvas.addEventListener('pointerdown', (e) => { dragging = true; lastPx = e.clientX; lastPy = e.clientY; downPx = e.clientX; downPy = e.clientY; });
+addEventListener('pointerup', (e) => {
+  if (dragging && document.body.classList.contains('cinema-mode')) {
+    if (Math.hypot(e.clientX - downPx, e.clientY - downPy) < 8) setCinemaMode(false);
+  }
+  dragging = false;
+});
 addEventListener('pointercancel', () => { dragging = false; });
 addEventListener('pointermove', (e) => {
   if (!dragging) return;
@@ -1588,6 +1772,36 @@ function replayJourney() {
 }
 document.getElementById('btnReplayTop').addEventListener('click', (e) => { e.stopPropagation(); replayJourney(); });
 document.getElementById('btnReplayEnd').addEventListener('click', (e) => { e.stopPropagation(); replayJourney(); });
+
+function exportGardenPNG() {
+  haptic(20);
+  composer.render();
+  const snap = document.createElement('canvas');
+  snap.width = canvas.width; snap.height = canvas.height;
+  const c = snap.getContext('2d');
+  c.fillStyle = '#000000';
+  c.fillRect(0, 0, snap.width, snap.height);
+  c.drawImage(canvas, 0, 0);
+
+  const fs = Math.max(18, Math.round(snap.width * 0.022));
+  const padX = Math.round(fs * 1.2), padY = Math.round(fs * 1.15);
+  c.fillStyle = 'rgba(245, 208, 138, 0.92)';
+  c.font = `italic 600 ${fs}px "Cormorant Garamond", Georgia, serif`;
+  c.textAlign = 'right';
+  c.fillText('Happie Birthday Maggie • Jan 06', snap.width - padX, snap.height - padY);
+
+  c.fillStyle = 'rgba(255, 232, 244, 0.68)';
+  c.font = `700 ${Math.round(fs * 0.56)}px "Space Mono", monospace`;
+  c.textAlign = 'left';
+  c.fillText('HER GARDEN', padX, snap.height - padY);
+
+  saveCanvasImage(snap, 'Maggie-Avre-Her-Garden.png', 'Her Garden - Happie Birthday Maggie');
+  const toast = document.getElementById('saveToast');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2200);
+}
+document.getElementById('btnSnap').addEventListener('click', (e) => { e.stopPropagation(); exportGardenPNG(); });
+document.getElementById('btnSaveEnd').addEventListener('click', (e) => { e.stopPropagation(); exportGardenPNG(); });
 
 const camP = new THREE.Vector3(), camL = new THREE.Vector3(), camFwd = new THREE.Vector3();
 
