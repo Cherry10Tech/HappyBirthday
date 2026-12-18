@@ -761,13 +761,41 @@
       transform: rotate(-45deg) scale(1.06);
     }
 
+    #lilyCanvas {
+      touch-action: none;
+      cursor: grab;
+    }
+    #lilyCanvas:active { cursor: grabbing; }
+
     .lily-hud-bl {
       position: fixed;
       left: 20px;
       bottom: 18px;
       z-index: 20;
       pointer-events: none;
+      transition: opacity 0.8s ease;
     }
+    .lily-hud-bl.done {
+      opacity: 0;
+    }
+
+    .lily-drag-hint {
+      position: fixed;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(255, 224, 240, 0.5);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.6s ease;
+      white-space: nowrap;
+    }
+    .lily-drag-hint.show { opacity: 1; }
 
     .lily-phase {
       font-family: var(--font-mono);
@@ -3059,12 +3087,13 @@
     <canvas id="lilyConfettiCanvas"></canvas>
 
     <div class="lily-hud-tl">
-      <div class="lily-species">LILIUM ORIENTALIS</div>
+      <div class="lily-species">LILIUM ORIENTALIS &bull; CODE BOUQUET</div>
     </div>
+    <div id="lilyDragHint" class="lily-drag-hint">Drag to spin bouquet</div>
 
-    <button id="btnReplayLily" aria-label="Replay Lily Bloom" title="Replay Bloom">↻</button>
+    <button id="btnReplayLily" aria-label="Replay Bouquet Bloom" title="Replay Bloom">↻</button>
 
-    <div class="lily-hud-bl">
+    <div id="lilyHudBl" class="lily-hud-bl">
       <div id="lilyPhaseTxt" class="lily-phase">0.0% — INITIALIZING STARDUST</div>
       <div class="lily-bar-track"><div id="lilyBarFill" class="lily-bar-fill"></div></div>
     </div>
@@ -4786,456 +4815,1500 @@
       lilyConfettiRaf = requestAnimationFrame(step);
     }
 
-    function startStage1Lily() {
-      const canvas = $('#lilyCanvas');
-      const phaseTxt = $('#lilyPhaseTxt'), barFill = $('#lilyBarFill');
-      const banner = $('#lilyBanner'), ctaWrap = $('#lilyCtaWrap'), replayBtn = $('#btnReplayLily');
-      banner.classList.remove('show'); ctaWrap.classList.remove('show'); replayBtn.classList.remove('show');
+    /* ==========================================================================
+       STAGE 1 ENGINE: 3D CODE-TOKEN WRAPPED LILY BOUQUET + BLUE MORPHO BUTTERFLY
+       GPU-Accelerated 2-Pass WebGL Port (9 Stargazer Lilies, Pink/Cream Roses,
+       Scalloped Wrapping Paper, Cream Silk Bow, Dewdrops & Orbiting Butterfly)
+       ========================================================================== */
+    const Stage1Bouquet = (() => {
+      const TAU = Math.PI * 2;
+      const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+      const DOME_CENTER = [0.0, -0.45, 0.0];
+      const LILY_LENGTH = 1.22, PETAL_W = 0.33, SEPAL_W = 0.22;
+      const ROSE_SIZE = 0.47, BUTTERFLY_SPAN = 1.40;
+      const INTRO_SECONDS = 4.2, BLOOM_DONE_SEC = 7.0, LOOP_SECONDS = 11.0;
+      const INTRO_FLIGHT = 0.22, INTRO_TURNS = 1.3;
+      const CAM_DIST = 17.5, BASE_TILT = 28 * Math.PI / 180;
 
-      const startTime = performance.now(), DURATION = 10.0;
-      let celebrated = false;
-      let cachedBouquet = null, cachedEpoch = -1, cachedW = 0, cachedH = 0;
-      const seeded = (n) => { const x = Math.sin(n * 9301 + 49297) * 233280; return x - Math.floor(x); };
+      // Material IDs: 1=LILY, 2=STAMEN, 3=ROSE, 4=LEAF, 5=PAPER, 6=RIBBON, 7=WING, 8=DEW
+      const TOKENS = [
+        [' ', ' ', ' '],
+        ['~;', 'lily()', 'bloom{}lily()'],
+        ['i;', 'ij', '01'],
+        ['(;)', 'rose()', 'rose(){}'],
+        [';,', 'leaf;', 'leaf()'],
+        [':;', 'wrap=', 'paper[]='],
+        ['=-', 'bow()', 'ribbon[]'],
+        ['\\/', 'fly()', 'morpho{}'],
+        ['o', 'o', '@']
+      ];
 
-      const specklesPerPetal = IS_MOBILE ? 16 : 24;
-      const speckles = Array.from({ length: 18 }, (_, pIdx) =>
-        Array.from({ length: specklesPerPetal }, (_, k) => {
-          const t = 0.14 + seeded(pIdx * 100 + k * 3 + 1) * 0.52;
-          const spread = (1 - Math.abs(t - 0.36) * 1.4) * 0.4;
-          return { t, nx: (seeded(pIdx * 100 + k * 3 + 2) - 0.5) * 2 * Math.max(0.08, spread), r: 1 + seeded(pIdx * 100 + k * 3 + 3) * 1.3 };
-        })
-      );
+      // Deterministic PRNG
+      function makeRng(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      const clamp = (x, lo = 0, hi = 1) => x < lo ? lo : x > hi ? hi : x;
+      const sm = (lo, hi, x) => { const t = clamp((x - lo) / (hi - lo)); return t * t * (3 - 2 * t); };
+      const mixC = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+      const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+      const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+      const norm3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+      const add3 = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+      const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+      const mul3 = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+      const dirSph = (pol, az) => [Math.sin(pol) * Math.sin(az), Math.cos(pol), Math.sin(pol) * Math.cos(az)];
 
-      const glitterCount = IS_MOBILE ? 10 : 14;
-      const edgeGlitterPts = Array.from({ length: 18 }, (_, pIdx) =>
-        Array.from({ length: glitterCount }, (_, k) => ({
-          side: k % 2 === 0 ? 1 : -1,
-          u: 0.14 + (k / glitterCount) * 0.82,
-          phase: seeded(pIdx * 50 + k * 7) * Math.PI * 2,
-          speed: 0.004 + seeded(pIdx * 50 + k * 11) * 0.005,
-          col: k % 3 === 0 ? '#ffffff' : (k % 3 === 1 ? '#ffe5a3' : '#ff99cc'),
-          isStar: k % 3 === 0
-        }))
-      );
+      function flowerFrame(axis, spin) {
+        const ref = Math.abs(axis[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0];
+        const side = norm3(cross3(ref, axis));
+        const other = cross3(side, axis);
+        const c = Math.cos(spin), s = Math.sin(spin);
+        return [
+          [c * side[0] + s * other[0], c * side[1] + s * other[1], c * side[2] + s * other[2]],
+          axis.slice(),
+          [c * other[0] - s * side[0], c * other[1] - s * side[1], c * other[2] - s * side[2]]
+        ];
+      }
 
-      const edgeMotes = Array.from({ length: IS_MOBILE ? 36 : 56 }, (_, i) => ({
-        bloomIdx: i % 3,
-        ang: Math.random() * Math.PI * 2,
-        drift: Math.random(),
-        speed: 0.004 + Math.random() * 0.006,
-        col: i % 3 === 0 ? '#ffffff' : (i % 3 === 1 ? '#ffe5a3' : '#ff99cc'),
-        r: 0.8 + Math.random() * 1.4
-      }));
+      function applyFrame(fr, v) {
+        return [
+          fr[0][0] * v[0] + fr[1][0] * v[1] + fr[2][0] * v[2],
+          fr[0][1] * v[0] + fr[1][1] * v[1] + fr[2][1] * v[2],
+          fr[0][2] * v[0] + fr[1][2] * v[1] + fr[2][2] * v[2]
+        ];
+      }
 
-      const touchRipples = [];
-      const lilyEl = $('#stage-lily');
-      const onLilyTouch = (e) => {
-        if (currentStage !== 1 || !celebrated || e.target.closest('button')) return;
-        for (let k = 0; k < 5; k++) {
-          const a = Math.random() * Math.PI * 2, spd = 0.6 + Math.random() * 2.1;
-          touchRipples.push({
-            x: e.clientX + (Math.random() - 0.5) * 14,
-            y: e.clientY + (Math.random() - 0.5) * 14,
-            vx: Math.cos(a) * spd, vy: Math.sin(a) * spd - 0.4,
-            sz: 3.5 + Math.random() * 4.5,
-            col: k % 2 === 0 ? '#ffe5a3' : '#ff99cc',
-            life: 1
-          });
+      function bezier3(pts, n) {
+        const out = [];
+        for (let i = 0; i < n; i++) {
+          const t = i / (n - 1), m = 1 - t;
+          const b0 = m * m * m, b1 = 3 * t * m * m, b2 = 3 * t * t * m, b3 = t * t * t;
+          out.push([
+            b0 * pts[0][0] + b1 * pts[1][0] + b2 * pts[2][0] + b3 * pts[3][0],
+            b0 * pts[0][1] + b1 * pts[1][1] + b2 * pts[2][1] + b3 * pts[3][1],
+            b0 * pts[0][2] + b1 * pts[1][2] + b2 * pts[2][2] + b3 * pts[3][2]
+          ]);
         }
+        return out;
+      }
+
+      function interpArr(x, xs, ys) {
+        if (x <= xs[0]) return ys[0];
+        if (x >= xs[xs.length - 1]) return ys[ys.length - 1];
+        for (let i = 0; i < xs.length - 1; i++) {
+          if (x <= xs[i + 1]) {
+            const t = (x - xs[i]) / (xs[i + 1] - xs[i]);
+            return ys[i] + (ys[i + 1] - ys[i]) * t;
+          }
+        }
+        return ys[ys.length - 1];
+      }
+
+      function butterflyPath(seconds) {
+        const phase = TAU * seconds / LOOP_SECONDS;
+        const early = seconds < 0 ? Math.min(1, -seconds / INTRO_SECONDS) : 0;
+        const orbit = phase - TAU * INTRO_TURNS * Math.pow(early, 1.6);
+        const height = 2.12 + 0.26 * Math.sin(2 * phase + 0.6) + 0.10 * Math.sin(5 * phase);
+        return [
+          2.25 * Math.sin(orbit) - 4.8 * Math.pow(early, 7),
+          height - 6.4 * Math.pow(early, 1.4),
+          (1.88 + 0.45 * early) * Math.cos(orbit)
+        ];
+      }
+
+      // Colors (0..1 float RGB)
+      const C = {
+        lilyWhite: [1.00, 0.949, 0.973], lilyPink: [0.980, 0.384, 0.659], lilyDeep: [0.839, 0.055, 0.392],
+        lilySpot: [0.478, 0.000, 0.173], lilyThroat: [0.745, 0.847, 0.329],
+        filament: [0.878, 0.886, 0.675], anther: [0.643, 0.235, 0.063], stigma: [0.588, 0.275, 0.431],
+        rosePink: [0.957, 0.588, 0.588], rosePinkDark: [0.502, 0.133, 0.204],
+        roseCream: [0.980, 0.902, 0.737], roseCreamDark: [0.573, 0.384, 0.220],
+        leafLight: [0.408, 0.620, 0.290], leafDark: [0.063, 0.180, 0.102],
+        paperLight: [0.965, 0.643, 0.722], paperDark: [0.588, 0.243, 0.361], paperTrim: [1.0, 0.886, 0.910],
+        ribbonLight: [1.00, 0.925, 0.886], ribbonDark: [0.690, 0.471, 0.486],
+        morphoLight: [0.471, 0.871, 1.00], morphoBlue: [0.102, 0.471, 0.965], morphoEdge: [0.086, 0.133, 0.329],
+        morphoDot: [0.902, 0.941, 1.00], bodyCol: [0.361, 0.275, 0.243]
       };
-      if (lilyEl._touchHandler) {
-        lilyEl.removeEventListener('pointerdown', lilyEl._touchHandler);
-        lilyEl.removeEventListener('pointermove', lilyEl._moveHandler);
+
+      let gl = null, initialized = false, webglFailed = false;
+      let progStatic = null, progLily = null, progStamen = null, progPost = null, progDust = null;
+      let fboColor = null, fboDepth = null, texColor = null, texDepth = null, rboColor = null, rboDepth = null;
+      let texGlyph = null, texToken = null;
+      let bufStatic = null, bufLily = null, bufStamen = null, bufFly = null, bufQuad = null, bufDust = null;
+      let lilyOrigins = [], lilyFrameX = [], lilyFrameY = [], lilyFrameZ = [], lilySize = [], lilyOffset = [];
+      let flyWingData = null, flyBodyData = null, flyBufPos = null, flyBufNrm = null;
+      let cols = 120, rows = 180, fboW = 240, fboH = 360, cellW = 8, cellH = 10;
+      let lastResizeKey = '';
+
+      // Interactive spin + playback state
+      let simStart = 0, celebrated = false, dragging = false, lastX = 0, lastY = 0;
+      let userYaw = 0, userYawTarget = 0, userTilt = 0, userTiltTarget = 0;
+      let dragHintShown = false;
+
+      function compileSh(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+        return s;
       }
-      const onLilyMove = (e) => { if (e.buttons || e.pointerType === 'touch') onLilyTouch(e); };
-      lilyEl._touchHandler = onLilyTouch;
-      lilyEl._moveHandler = onLilyMove;
-      lilyEl.addEventListener('pointerdown', onLilyTouch, { passive: true });
-      lilyEl.addEventListener('pointermove', onLilyMove, { passive: true });
-
-      const stardust = Array.from({ length: IS_MOBILE ? 72 : 120 }, (_, i) => ({
-        x: Math.random(), y: Math.random(), r: 0.45 + Math.random() * 1.5,
-        vx: (Math.random() - 0.5) * 0.00018, vy: -(0.00012 + Math.random() * 0.0003), phase: Math.random() * Math.PI * 2,
-        rgb: i % 4 === 0 ? '182,245,195' : (i % 3 === 0 ? '255,214,234' : '255,255,255')
-      }));
-
-      const easeOut = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
-      const easeInOut = (x) => { const c = Math.max(0, Math.min(1, x)); return c < 0.5 ? 2 * c * c : 1 - Math.pow(-2 * c + 2, 2) / 2; };
-
-      function drawStarFlare(ctx, x, y, size, color, alpha) {
-        if (alpha <= 0.04) return;
-        ctx.save(); ctx.translate(x, y); ctx.globalAlpha = alpha; ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(0, -size);
-        ctx.quadraticCurveTo(size * 0.14, -size * 0.14, size, 0);
-        ctx.quadraticCurveTo(size * 0.14, size * 0.14, 0, size);
-        ctx.quadraticCurveTo(-size * 0.14, size * 0.14, -size, 0);
-        ctx.quadraticCurveTo(-size * 0.14, -size * 0.14, 0, -size);
-        ctx.fill(); ctx.restore();
-      }
-
-      function drawLeaf(ctx, x, y, ang, len, wid, grow) {
-        if (grow <= 0.01) return;
-        const L = len * grow, W = wid * grow;
-        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-        ctx.beginPath(); ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(L * 0.28, -W, L * 0.68, -W * 0.7, L, 0);
-        ctx.bezierCurveTo(L * 0.68, W * 0.7, L * 0.28, W, 0, 0);
-        const g = ctx.createLinearGradient(0, -W, L, W);
-        g.addColorStop(0, '#072a16'); g.addColorStop(0.5, '#15803d'); g.addColorStop(0.85, '#22c55e'); g.addColorStop(1, '#86efac');
-        ctx.fillStyle = g; ctx.fill();
-        ctx.beginPath(); ctx.moveTo(2, 0); ctx.quadraticCurveTo(L * 0.5, -W * 0.08, L * 0.94, 0);
-        ctx.strokeStyle = 'rgba(187,247,208,0.72)'; ctx.lineWidth = Math.max(1, W * 0.12); ctx.stroke();
-        ctx.restore();
+      function makeProg(vs, fs) {
+        const p = gl.createProgram();
+        gl.attachShader(p, compileSh(gl.VERTEX_SHADER, vs));
+        gl.attachShader(p, compileSh(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        return p;
       }
 
-      function drawBud(ctx, x, y, ang, size, wireA, fillP, now, withFlares = true) {
-        if (wireA <= 0.01 && fillP <= 0.01) return;
-        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-        const trace = () => {
-          ctx.beginPath(); ctx.moveTo(0, 0);
-          ctx.bezierCurveTo(size * 0.34, -size * 0.26, size * 0.26, -size * 0.78, 0, -size);
-          ctx.bezierCurveTo(-size * 0.26, -size * 0.78, -size * 0.34, -size * 0.26, 0, 0);
-        };
-        if (fillP > 0.01) {
-          ctx.save(); ctx.globalAlpha = Math.min(1, fillP * 1.15); trace();
-          const bg = ctx.createLinearGradient(0, 0, 0, -size);
-          bg.addColorStop(0, '#166534'); bg.addColorStop(0.32, '#4ade80'); bg.addColorStop(0.62, '#f472b6'); bg.addColorStop(0.9, '#df2a78'); bg.addColorStop(1, '#fff0f7');
-          ctx.fillStyle = bg; ctx.fill();
-          ctx.strokeStyle = 'rgba(255, 160, 210, 0.35)'; ctx.lineWidth = 3.2; ctx.stroke();
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)'; ctx.lineWidth = 1.2; ctx.stroke();
-          if (withFlares) {
-            const tw = 0.5 + 0.5 * Math.sin(now * 0.006);
-            drawStarFlare(ctx, 0, -size, 6.5 * fillP, '#ffffff', tw * fillP);
-            drawStarFlare(ctx, size * 0.18, -size * 0.65, 4.5 * fillP, '#ffe5a3', (1 - tw) * fillP);
-          }
-          ctx.restore();
-        }
-        if (wireA > 0.01) {
-          ctx.save(); ctx.globalAlpha = wireA; trace();
-          ctx.strokeStyle = 'rgba(255,255,255,0.82)'; ctx.lineWidth = 0.95; ctx.stroke();
-          ctx.restore();
-        }
-        ctx.restore();
-      }
+      // Build crisp POT Glyph Atlas (512x512, 8x8 grid of 64x64 cells) + Token Lookup Texture (16x32)
+      function buildAsciiTextures() {
+        const charSet = Array.from(new Set(TOKENS.flat().join('').split(''))).sort();
+        const glyphCv = document.createElement('canvas');
+        glyphCv.width = 512; glyphCv.height = 512;
+        const gctx = glyphCv.getContext('2d');
+        gctx.fillStyle = '#000000';
+        gctx.fillRect(0, 0, 512, 512);
+        gctx.fillStyle = '#ffffff';
+        gctx.font = '700 54px "Space Mono", Consolas, "Courier New", monospace';
+        gctx.textAlign = 'center';
+        gctx.textBaseline = 'middle';
+        charSet.forEach((ch, idx) => {
+          const gx = (idx % 8) * 64 + 32;
+          const gy = Math.floor(idx / 8) * 64 + 34;
+          gctx.fillText(ch, gx, gy);
+          gctx.fillText(ch, gx + 0.8, gy);
+        });
 
-      function drawPetalGlitter(ctx, len, wid, fillP, glitterList, now) {
-        if (fillP <= 0.22) return;
-        const gStr = Math.min(1, (fillP - 0.22) / 0.55);
-        for (const gp of glitterList) {
-          if (gp.u > fillP * 1.06) continue;
-          const edgeW = Math.sin(gp.u * Math.PI) * wid * 0.68;
-          const gx = gp.side * edgeW, gy = -gp.u * len;
-          const tw = Math.pow(0.5 + 0.5 * Math.sin(now * gp.speed + gp.phase), 2);
-          const alpha = (0.28 + 0.72 * tw) * gStr;
-          if (gp.isStar) {
-            drawStarFlare(ctx, gx, gy, (3.2 + 4.8 * tw) * gStr, gp.col, alpha);
-          } else {
-            ctx.globalAlpha = alpha; ctx.fillStyle = gp.col;
-            ctx.beginPath(); ctx.arc(gx, gy, 1.1 + 1.3 * tw, 0, Math.PI * 2); ctx.fill();
-            ctx.globalAlpha = 1;
+        texGlyph = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texGlyph);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, glyphCv);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+        // Token lookup texture: 16 wide x 32 tall RGBA
+        // Row y = matId * 3 + tier (0..26). Pixel (x, y) stores R = glyphIndex, G = tokenLen
+        const tokData = new Uint8Array(16 * 32 * 4);
+        let row = 0;
+        for (let m = 0; m < TOKENS.length; m++) {
+          for (let tier = 0; tier < 3; tier++, row++) {
+            const str = TOKENS[m][tier];
+            const len = str.length;
+            for (let x = 0; x < 16; x++) {
+              const ch = str[x % len];
+              const gIdx = Math.max(0, charSet.indexOf(ch));
+              const off = (row * 16 + x) * 4;
+              tokData[off] = gIdx;
+              tokData[off + 1] = len;
+              tokData[off + 2] = 0;
+              tokData[off + 3] = 255;
+            }
           }
         }
-        if (fillP > 0.85) {
-          const tipTw = Math.pow(0.5 + 0.5 * Math.sin(now * 0.0055 + len), 2);
-          drawStarFlare(ctx, 0, -len, 4.5 + 4.5 * tipTw, '#ffffff', 0.35 + 0.65 * tipTw);
+        texToken = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texToken);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 16, 32, 0, gl.RGBA, gl.UNSIGNED_BYTE, tokData);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
+
+      // Geometry builders (matching lily_bouquet.py faithfully as solid indexed triangle meshes!)
+      function buildAllGeometry() {
+        const rng = makeRng(4);
+        const stV = [], stI = []; // Static mesh: pos(3), nrm(3), col(3), matId(1), arrive(1) = 11 floats/vert
+        const dustPool = [];      // { pos[3], col[3], arrive, weight }
+
+        function arriveFor(y, matId) {
+          const climb = clamp((y + 5.2) / 7.0);
+          const jit = (rng() - 0.5) * 0.06;
+          const base = (matId === 5 || matId === 6) ? 0.70 * climb : (matId === 1 || matId === 2 || matId === 8 ? 0.02 + 0.80 * climb : 0.05 + 0.80 * climb);
+          return INTRO_FLIGHT + clamp(base + jit) * (0.98 - INTRO_FLIGHT);
+        }
+
+        function addGridMesh(gridPos, gridCol, matId, closedCols = false, dustStep = 3) {
+          const R = gridPos.length, Cc = gridPos[0].length;
+          const baseVert = stV.length / 11;
+          for (let i = 0; i < R; i++) {
+            const im = Math.max(0, i - 1), ip = Math.min(R - 1, i + 1);
+            for (let j = 0; j < Cc; j++) {
+              const jm = closedCols ? (j - 1 + Cc) % Cc : Math.max(0, j - 1);
+              const jp = closedCols ? (j + 1) % Cc : Math.min(Cc - 1, j + 1);
+              const dp = sub3(gridPos[ip][j], gridPos[im][j]);
+              const dq = sub3(gridPos[i][jp], gridPos[i][jm]);
+              const n = norm3(cross3(dp, dq));
+              const p = gridPos[i][j], col = gridCol[i][j];
+              const arr = arriveFor(p[1], matId);
+              stV.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2], matId, arr);
+              if (i % dustStep === 0 && j % dustStep === 0) {
+                dustPool.push({ pos: p, col, arrive: arr, w: 1.0 });
+              }
+            }
+          }
+          const jMax = closedCols ? Cc : Cc - 1;
+          for (let i = 0; i < R - 1; i++) {
+            for (let j = 0; j < jMax; j++) {
+              const jn = (j + 1) % Cc;
+              const a = baseVert + i * Cc + j, b = baseVert + i * Cc + jn;
+              const c = baseVert + (i + 1) * Cc + j, d = baseVert + (i + 1) * Cc + jn;
+              stI.push(a, c, b, b, c, d);
+            }
+          }
+        }
+
+        function addTubeMesh(path, radii, radialSegs, col, matId, targetV, targetI, arriveBase = null) {
+          const N = path.length;
+          const baseVert = targetV.length / 11;
+          for (let i = 0; i < N; i++) {
+            const pm = path[Math.max(0, i - 1)], pp = path[Math.min(N - 1, i + 1)];
+            const tang = norm3(sub3(pp, pm));
+            const side = norm3(cross3(tang, [0.31, 0.22, 0.92]));
+            const up = cross3(side, tang);
+            const t = i / (N - 1);
+            const r = Array.isArray(radii) ? interpArr(t, radii.map((_, k) => k / (radii.length - 1)), radii) : radii;
+            const cPt = path[i];
+            const arr = arriveBase !== null ? arriveBase : arriveFor(cPt[1], matId);
+            for (let j = 0; j < radialSegs; j++) {
+              const ang = (j / radialSegs) * TAU;
+              const ca = Math.cos(ang), sa = Math.sin(ang);
+              const n = [side[0] * ca + up[0] * sa, side[1] * ca + up[1] * sa, side[2] * ca + up[2] * sa];
+              const p = [cPt[0] + n[0] * r, cPt[1] + n[1] * r, cPt[2] + n[2] * r];
+              targetV.push(p[0], p[1], p[2], n[0], n[1], n[2], col[0], col[1], col[2], matId, arr);
+            }
+          }
+          for (let i = 0; i < N - 1; i++) {
+            for (let j = 0; j < radialSegs; j++) {
+              const jn = (j + 1) % radialSegs;
+              const a = baseVert + i * radialSegs + j, b = baseVert + i * radialSegs + jn;
+              const c = baseVert + (i + 1) * radialSegs + j, d = baseVert + (i + 1) * radialSegs + jn;
+              targetI.push(a, c, b, b, c, d);
+            }
+          }
+        }
+
+        // 1. Arrange 12 Lush Stargazer Lilies (1 crown + 4 inner + 7 outer) + ~29 Spiral Roses across the dome
+        const lilyDirs = [];
+        for (const [cnt, polDeg, turnDeg] of [[1, 8.0, 15.0], [4, 38.0, 22.0], [7, 73.0, 0.0]]) {
+          for (let k = 0; k < cnt; k++) {
+            const pol = (polDeg + (rng() * 5 - 2.5)) * Math.PI / 180;
+            const az = TAU * k / cnt + (turnDeg + (rng() * 7 - 3.5)) * Math.PI / 180;
+            lilyDirs.push(dirSph(pol, az));
+          }
+        }
+
+        const roseDirs = [];
+        for (let tries = 0; tries < 9000 && roseDirs.length < 32; tries++) {
+          const u1 = Math.max(1e-6, rng()), u2 = rng(), u3 = Math.max(1e-6, rng()), u4 = rng();
+          const gx = Math.sqrt(-2 * Math.log(u1)) * Math.cos(TAU * u2);
+          const gy = Math.sqrt(-2 * Math.log(u1)) * Math.sin(TAU * u2);
+          const gz = Math.sqrt(-2 * Math.log(u3)) * Math.cos(TAU * u4);
+          const sp = norm3([gx, gy, gz]);
+          if (sp[1] <= Math.cos(95 * Math.PI / 180)) continue;
+          let maxLD = -1;
+          for (const ld of lilyDirs) maxLD = Math.max(maxLD, dot3(sp, ld));
+          if (maxLD >= Math.cos(0.28)) continue;
+          let ok = true;
+          for (const rd of roseDirs) if (dot3(sp, rd) >= Math.cos(0.39)) { ok = false; break; }
+          if (ok) roseDirs.push(sp);
+        }
+
+        // 2. Two-Layer Scalloped Pink Wrapping Paper Cone
+        const pStops = [0.0, 0.10, 0.16, 0.50, 0.78, 1.0, 1.2];
+        const pRadii = [0.95, 0.42, 0.36, 1.34, 2.16, 2.76, 3.18];
+        const pHeights = [-5.15, -4.42, -4.10, -2.10, -0.80, 0.02, 0.52];
+        const paperLayers = [[5, 0.2, 0.0], [6, 0.75, 0.09]];
+        const pRows = IS_MOBILE ? 36 : 48, pCols = IS_MOBILE ? 64 : 88;
+        paperLayers.forEach(([corners, turn, gap], layer) => {
+          const gp = [], gc = [];
+          for (let i = 0; i < pRows; i++) {
+            const s = i / (pRows - 1);
+            const rowP = [], rowC = [];
+            for (let j = 0; j < pCols; j++) {
+              const a = (j / pCols) * TAU;
+              const wRaw = ((a / TAU * corners + turn) % 1 + 1) % 1;
+              const wedge = Math.abs(wRaw * 2 - 1);
+              const q = s * (0.84 + (0.25 - 0.05 * layer) * Math.pow(wedge, 1.2));
+              const fold = Math.sin(a * corners * 3 + 1.4 * layer) + 0.5 * Math.sin(a * corners * 5 + 2.0);
+              let r = interpArr(q, pStops, pRadii) + gap * sm(0.2, 0.8, q);
+              r *= (1 + 0.040 * fold * sm(0.02, 0.35, q) * (1 - 0.45 * q) + 0.05 * fold * sm(0.12, 0.0, q));
+              const y = interpArr(q, pStops, pHeights) - 0.10 * layer * sm(0.3, 0.9, q);
+              rowP.push([r * Math.sin(a), y, r * Math.cos(a)]);
+              const tone = clamp(0.62 + 0.10 * fold + 0.22 * sm(0.35, 1.0, s) - 0.45 * Math.exp(-Math.pow((q - 0.14) / 0.06, 2)));
+              let col = mixC(C.paperDark, C.paperLight, tone);
+              col = mixC(col, C.paperTrim, 0.75 * sm(0.97, 0.992, s));
+              rowC.push(col);
+            }
+            gp.push(rowP); gc.push(rowC);
+          }
+          addGridMesh(gp, gc, 5, true, 2);
+        });
+
+        // 3. Cream Silk Ribbon Band, Double Bow Loops, Tails & Knot
+        {
+          const rRows = 10, rCols = 40, gp = [], gc = [];
+          for (let i = 0; i < rRows; i++) {
+            const h = -1 + 2 * i / (rRows - 1);
+            const r = 0.44 + 0.03 * Math.cos(h * 2.5);
+            const rowP = [], rowC = [];
+            for (let j = 0; j < rCols; j++) {
+              const a = (j / rCols) * TAU;
+              rowP.push([r * Math.sin(a), -4.22 + 0.17 * h, r * Math.cos(a)]);
+              rowC.push(mixC(C.ribbonDark, C.ribbonLight, clamp(0.80 + 0.20 * Math.sin(h * 9))));
+            }
+            gp.push(rowP); gc.push(rowC);
+          }
+          addGridMesh(gp, gc, 6, true, 2);
+
+          const front = [0.0, -4.20, 0.52];
+          for (const sign of [-1, 1]) {
+            const loop = bezier3([[0, 0, 0], [sign * 0.85, 0.80, 0.16], [sign * 1.45, -0.25, 0.20], [0, 0, 0.10]], 34);
+            const tail = bezier3([[0, 0, 0.05], [sign * 0.20, -0.35, 0.22], [sign * 0.28, -0.75, 0.20], [sign * 0.62, -1.22, 0.30]], 24);
+            for (const [path, wid, isLoop] of [[loop, 0.17, true], [tail, 0.13, false]]) {
+              const N = path.length, M = 7, lp = [], lc = [];
+              for (let i = 0; i < N; i++) {
+                const t = i / (N - 1);
+                const pm = path[Math.max(0, i - 1)], pp = path[Math.min(N - 1, i + 1)];
+                const tang = norm3(sub3(pp, pm));
+                const flat = norm3(cross3(tang, [0, 0, 1]));
+                const across = norm3([0.75 * flat[0], 0.75 * flat[1], 0.75 * flat[2] + 0.66]);
+                const pinch = isLoop ? sm(1.0, 0.7, t) : 1.0;
+                const w = wid * (0.35 + 0.65 * sm(0, 0.3, t) * pinch);
+                const rowP = [], rowC = [];
+                for (let j = 0; j < M; j++) {
+                  const v = -1 + 2 * j / (M - 1);
+                  rowP.push([
+                    front[0] + path[i][0] + across[0] * w * v,
+                    front[1] + path[i][1] + across[1] * w * v,
+                    front[2] + path[i][2] + across[2] * w * v
+                  ]);
+                  rowC.push(mixC(C.ribbonDark, C.ribbonLight, clamp(0.55 + 0.45 * Math.abs(v) + 0.2 * Math.sin(5 * t))));
+                }
+                lp.push(rowP); lc.push(rowC);
+              }
+              addGridMesh(lp, lc, 6, false, 2);
+            }
+          }
+          // Center silk bow knot sphere
+          const kR = 9, kC = 14, kp = [], kc = [];
+          for (let i = 0; i < kR; i++) {
+            const ph = (i / (kR - 1)) * Math.PI;
+            const rowP = [], rowC = [];
+            for (let j = 0; j < kC; j++) {
+              const th = (j / kC) * TAU;
+              rowP.push([
+                front[0] + Math.sin(ph) * Math.cos(th) * 0.14,
+                front[1] + Math.cos(ph) * 0.16,
+                front[2] + 0.08 + Math.sin(ph) * Math.sin(th) * 0.12
+              ]);
+              rowC.push(C.ribbonLight);
+            }
+            kp.push(rowP); kc.push(rowC);
+          }
+          addGridMesh(kp, kc, 6, true, 3);
+        }
+
+        // 4. Inner Foliage Dome + 26 Pointed Green Leaves
+        {
+          const dR = 16, dC = 28, dp = [], dc = [];
+          for (let i = 0; i < dR; i++) {
+            const pol = (i / (dR - 1)) * 1.94; // down to height > -0.37
+            const rowP = [], rowC = [];
+            for (let j = 0; j < dC; j++) {
+              const az = (j / dC) * TAU;
+              const d = dirSph(pol, az);
+              const tone = clamp(0.28 + 0.22 * Math.sin(9 * az + 14 * pol) * Math.sin(17 * pol - 4 * az));
+              rowP.push(add3(DOME_CENTER, mul3(d, 1.54)));
+              rowC.push(mul3(mixC(C.leafDark, C.leafLight, tone), 0.62));
+            }
+            dp.push(rowP); dc.push(rowC);
+          }
+          addGridMesh(dp, dc, 4, true, 3);
+
+          const LEAF_COUNT = 26;
+          for (let k = 0; k < LEAF_COUNT; k++) {
+            const az = TAU * (k + (rng() * 0.6 - 0.3)) / LEAF_COUNT;
+            const axis = dirSph((58 + rng() * 28) * Math.PI / 180, az);
+            let maxL = -1;
+            for (const ld of lilyDirs) maxL = Math.max(maxL, dot3(ld, axis));
+            if (maxL > Math.cos(0.36)) continue;
+            let side = norm3(cross3(axis, [0, 1, 0]));
+            const orth = cross3(axis, side);
+            const rTilt = rng() - 0.5;
+            side = norm3([side[0] + rTilt * orth[0], side[1] + rTilt * orth[1], side[2] + rTilt * orth[2]]);
+            const back = cross3(side, axis);
+            const len = 0.95 + rng() * 0.30, wid = 0.13 + rng() * 0.06, jitterTone = rng() * 0.2 - 0.1;
+            const lR = 10, lC = 5, lp = [], lc = [];
+            for (let i = 0; i < lR; i++) {
+              const s = i / (lR - 1);
+              const w = wid * Math.pow(Math.sin(Math.PI * Math.pow(s, 0.8)), 0.8);
+              const rowP = [], rowC = [];
+              for (let j = 0; j < lC; j++) {
+                const v = -1 + 2 * j / (lC - 1);
+                const rDist = 1.45 + len * s;
+                const bAmt = 0.22 * s * s + 0.05 * Math.abs(v);
+                rowP.push([
+                  DOME_CENTER[0] + axis[0] * rDist + side[0] * w * v + back[0] * bAmt,
+                  DOME_CENTER[1] + axis[1] * rDist + side[1] * w * v + back[1] * bAmt,
+                  DOME_CENTER[2] + axis[2] * rDist + side[2] * w * v + back[2] * bAmt
+                ]);
+                const tone = clamp(0.35 + 0.45 * s - 0.35 * Math.exp(-Math.pow(v / 0.22, 2)) + jitterTone);
+                rowC.push(mixC(C.leafDark, C.leafLight, tone));
+              }
+              lp.push(rowP); lc.push(rowC);
+            }
+            addGridMesh(lp, lc, 4, false, 3);
+          }
+        }
+
+        // 5. Pink & Cream Spiral Garden Roses (17 petals each)
+        for (const axis of roseDirs) {
+          const isCream = rng() < 0.40;
+          const lightC = isCream ? C.roseCream : C.rosePink;
+          const darkC = isCream ? C.roseCreamDark : C.rosePinkDark;
+          const fr = flowerFrame(axis, rng() * TAU);
+          const origin = add3(DOME_CENTER, mul3(axis, 1.63));
+          const petals = IS_MOBILE ? 14 : 16;
+          for (let k = 0; k < petals; k++) {
+            const q = k / (petals - 1);
+            const reach = ROSE_SIZE * (0.95 + 0.22 * q);
+            const span = 1.35 - 0.50 * q;
+            const lean = (3 + 62 * Math.pow(q, 1.15)) * Math.PI / 180;
+            const ns = 6, nu = 7, rp = [], rc = [];
+            for (let i = 0; i < ns; i++) {
+              const s = 0.25 + 0.75 * i / (ns - 1);
+              const curl = 0.55 * q * sm(0.62, 1.0, s);
+              const rowP = [], rowC = [];
+              for (let j = 0; j < nu; j++) {
+                const u = -1 + 2 * j / (nu - 1);
+                const edge = 1.0 - 0.20 * Math.pow(Math.abs(u), 2.6);
+                let rad = 0.035 + 0.11 * q + reach * s * edge * Math.sin(lean) * 0.80 + 0.11 * curl + 0.03 * u * (1 - 0.4 * q);
+                const ht = reach * s * edge * Math.cos(lean) * (1 - 0.12 * q) - 0.09 * curl + 0.06 * (1 - q);
+                const ang = GOLDEN * k + u * span;
+                const loc = [rad * Math.cos(ang), ht, rad * Math.sin(ang)];
+                const pos = add3(origin, applyFrame(fr, loc));
+                const tone = clamp(sm(0.62, 1.0, s) * (0.85 + 0.15 * q) + 0.08 * Math.sin(k * 2.1));
+                let col = mixC(darkC, lightC, tone);
+                const pd = norm3(sub3(pos, DOME_CENTER));
+                let maxLD = -1;
+                for (const ld of lilyDirs) maxLD = Math.max(maxLD, dot3(pd, ld));
+                const coverShade = 1.0 - 0.28 * sm(Math.cos(0.50), Math.cos(0.18), maxLD);
+                const radShade = 1.0 - 0.45 * sm(0.70, 1.22, rad / ROSE_SIZE);
+                col = mul3(col, coverShade * radShade);
+                rowP.push(pos); rowC.push(col);
+              }
+              rp.push(rowP); rc.push(rowC);
+            }
+            addGridMesh(rp, rc, 3, false, 3);
+          }
+        }
+
+        // 6. Dynamic 9 Stargazer Lilies (GPU-Animated Bloom Petals + Dewdrops + Stamens)
+        lilyOrigins = []; lilyFrameX = []; lilyFrameY = []; lilyFrameZ = []; lilySize = []; lilyOffset = [];
+        const lV = [], lI = []; // Lily petals & dewdrops: lilyInfo(4: idx,kind,s,phi), surf(4: across,lift,tiltV,tiltS), col(3), meta(2: matId,arrive) = 13 floats
+        const sV = [], sI = []; // Stamens & pistils: localPos(3), localNrm(3), col(3), meta(3: lilyIdx, matId, arrive) = 12 floats
+
+        function lilySurface(s, v, width, wavePh) {
+          const shape = Math.pow(Math.max(Math.sin(Math.PI * Math.pow(0.07 + 0.93 * s, 0.95)), 0), 0.80);
+          const wave = 17 * s + wavePh + 1.2 * Math.sign(v);
+          let lift = (0.17 * v * v - 0.055 * Math.exp(-Math.pow(v / 0.16, 2))) * shape * width / 0.29;
+          lift += 0.050 * Math.sin(wave) * Math.pow(Math.abs(v), 2.5) * shape;
+          const tiltV = -(0.80 * v + 0.55 * Math.sign(v) * Math.exp(-Math.pow((Math.abs(v) - 0.12) / 0.14, 2)) + 0.10 * Math.sin(v * 30.0) * (1 - v * v));
+          const tiltS = -0.48 * Math.cos(wave) * Math.pow(Math.abs(v), 2.5);
+          return { shape, lift, tiltV, tiltS };
+        }
+
+        function lilyPetalColor(s, v) {
+          const edge = 0.80 + 0.06 * Math.sin(23 * s + 2.0 * Math.sign(v)) - 0.22 * sm(0.55, 1.0, s);
+          const blush = sm(edge + 0.14, edge - 0.40, Math.abs(v)) * (0.25 + 0.75 * sm(1.04, 0.62, s));
+          let col = mixC(C.lilyWhite, C.lilyPink, blush);
+          const heart = Math.exp(-Math.pow(v / (0.46 - 0.22 * s), 2)) * sm(1.02, 0.50, s);
+          col = mixC(col, C.lilyDeep, 0.80 * heart);
+          const vein = 0.5 + 0.5 * Math.cos(v * 30.0 * (1 - 0.15 * s));
+          col = mixC(col, C.lilyDeep, 0.20 * vein * vein * vein * blush);
+          const rib = Math.exp(-Math.pow(v / 0.055, 2)) * sm(0.95, 0.60, s);
+          col = mixC(col, C.lilyWhite, 0.28 * rib);
+          const nectar = sm(0.30, 0.12, s) * Math.exp(-Math.pow(v / 0.30, 2));
+          col = mixC(col, C.lilyWhite, 0.55 * sm(0.26, 0.10, s));
+          col = mixC(col, C.lilyThroat, nectar);
+          return mul3(col, 0.60 + 0.40 * sm(0.0, 0.20, s));
+        }
+
+        const pNS = IS_MOBILE ? 20 : 26, pNV = IS_MOBILE ? 13 : 16;
+        for (let li = 0; li < lilyDirs.length; li++) {
+          const axis = lilyDirs[li];
+          const fr = flowerFrame(axis, rng() * TAU);
+          const orig = add3(DOME_CENTER, mul3(axis, 1.78));
+          const sz = 0.95 + rng() * 0.11;
+          lilyOrigins.push(...orig);
+          lilyFrameX.push(...fr[0]);
+          lilyFrameY.push(...fr[1]);
+          lilyFrameZ.push(...fr[2]);
+          lilySize.push(sz);
+          lilyOffset.push(rng() * TAU);
+
+          const baseArr = arriveFor(orig[1] + axis[1] * 0.45, 1);
+
+          for (let k = 0; k < 6; k++) {
+            const kind = k % 2;
+            const width = kind ? SEPAL_W : PETAL_W;
+            const phi = TAU * k / 6;
+            const wavePh = rng() * TAU;
+
+            // Freckles for this petal
+            const nFreck = kind ? 22 : 34;
+            const frecks = [];
+            for (let f = 0; f < nFreck; f++) {
+              frecks.push([0.16 + 0.48 * Math.pow(rng(), 0.9), rng() * 1.4 - 0.7, 0.011 + rng() * 0.008]);
+            }
+
+            const baseV = lV.length / 13;
+            for (let i = 0; i < pNS; i++) {
+              const s = i / (pNS - 1);
+              for (let j = 0; j < pNV; j++) {
+                const v = -1 + 2 * j / (pNV - 1);
+                const sf = lilySurface(s, v, width, wavePh);
+                let col = lilyPetalColor(s, v);
+                let lift = sf.lift, tiltV = sf.tiltV, tiltS = sf.tiltS;
+                let maxPeak = 0, bestDs = 0, bestDv = 0, bestSz = 1;
+                for (let f = 0; f < nFreck; f++) {
+                  const [fs, fv, fsz] = frecks[f];
+                  const ds = (s - fs) * LILY_LENGTH / 1.5;
+                  const dv = (v - fv) * width;
+                  const b = Math.exp(-(ds * ds + dv * dv) / (fsz * fsz));
+                  if (b > maxPeak) { maxPeak = b; bestDs = ds; bestDv = dv; bestSz = fsz; }
+                }
+                if (maxPeak > 0.04) {
+                  lift += 0.014 * maxPeak;
+                  tiltV += 0.9 * maxPeak * bestDv / bestSz;
+                  tiltS += 0.9 * maxPeak * bestDs / bestSz;
+                  col = mixC(col, C.lilySpot, 0.92 * Math.min(1.25 * maxPeak, 1.0));
+                }
+                const arr = clamp(baseArr + (s - 0.4) * 0.08 + (rng() - 0.5) * 0.03, INTRO_FLIGHT, 0.98);
+                lV.push(li, kind, s, phi, v * sf.shape * width, lift, tiltV, tiltS, col[0], col[1], col[2], 1, arr);
+
+                // Add closed-bud approximate world position to intro dust pool (weighted 2x for lilies)
+                if (i % 2 === 0 && j % 2 === 0) {
+                  const locApprox = [
+                    (0.14 + 0.16 * s) * Math.cos(phi) - v * sf.shape * width * 0.58 * Math.sin(phi),
+                    s * LILY_LENGTH * 0.94,
+                    (0.14 + 0.16 * s) * Math.sin(phi) + v * sf.shape * width * 0.58 * Math.cos(phi)
+                  ];
+                  const wp = add3(orig, mul3(applyFrame(fr, locApprox), sz));
+                  dustPool.push({ pos: wp, col, arrive: arr, w: 2.2 });
+                }
+              }
+            }
+            for (let i = 0; i < pNS - 1; i++) {
+              for (let j = 0; j < pNV - 1; j++) {
+                const a = baseV + i * pNV + j, b = a + 1, c = a + pNV, d = c + 1;
+                lI.push(a, c, b, b, c, d);
+              }
+            }
+
+            // 3 sparkling 3D Dewdrop Domes per petal (DEW_M = 8)
+            for (let dd = 0; dd < 3; dd++) {
+              const atS = 0.34 + rng() * 0.54, atV = rng() * 1.44 - 0.72, drad = 0.020 + rng() * 0.015;
+              const sf = lilySurface(atS, atV, width, wavePh);
+              const baseC = lilyPetalColor(atS, atV);
+              const dRings = 4, dSegs = 8, dBaseV = lV.length / 13;
+              for (let r = 0; r <= dRings; r++) {
+                const rr = r / dRings;
+                const dome = Math.sqrt(Math.max(0, 1 - rr * rr));
+                for (let g = 0; g < dSegs; g++) {
+                  const ang = (g / dSegs) * TAU;
+                  const aa = rr * Math.cos(ang), bb = rr * Math.sin(ang);
+                  const ds = clamp(atS + aa * drad / LILY_LENGTH);
+                  const across = atV * sf.shape * width + bb * drad;
+                  const dCol = mul3(mixC(baseC, [1.0, 0.98, 1.0], 0.16 + 0.52 * sm(0.2, 1.0, -aa)), 0.76 + 0.24 * dome);
+                  lV.push(li, kind, ds, phi, across, sf.lift + 0.010 + 0.8 * drad * dome, 1.15 * bb, 1.15 * aa, dCol[0], dCol[1], dCol[2], 8, baseArr);
+                }
+              }
+              for (let r = 0; r < dRings; r++) {
+                for (let g = 0; g < dSegs; g++) {
+                  const gn = (g + 1) % dSegs;
+                  const a = dBaseV + r * dSegs + g, b = dBaseV + r * dSegs + gn;
+                  const c = dBaseV + (r + 1) * dSegs + g, d = dBaseV + (r + 1) * dSegs + gn;
+                  lI.push(a, c, b, b, c, d);
+                }
+              }
+            }
+          }
+
+          // 6 curved stamens + orange-brown anthers + 1 pistil + 3-lobed stigma for this lily
+          const up = [0, 1, 0];
+          const tmpV = [], tmpI = [];
+          for (let k = 0; k < 7; k++) {
+            const isP = k === 6;
+            const ang = TAU * (k + 0.5) / 6;
+            const outV = [Math.cos(ang), 0, Math.sin(ang)];
+            const reach = isP ? 0.90 : 0.72, spread = isP ? 0.14 : 0.46;
+            const path = bezier3([
+              [0, 0.05, 0],
+              [outV[0] * 0.17 * spread, reach * 0.4, outV[2] * 0.17 * spread],
+              [outV[0] * 0.38 * spread, reach * 0.8, outV[2] * 0.38 * spread],
+              [outV[0] * spread, reach, outV[2] * spread]
+            ], 12);
+            addTubeMesh(path, isP ? [0.022, 0.018, 0.020] : [0.018, 0.013, 0.009], 6, C.filament, 2, tmpV, tmpI, baseArr);
+            const tip = path[path.length - 1];
+            if (isP) {
+              const bar = [[tip[0], tip[1] - 0.03, tip[2]], [tip[0], tip[1] + 0.04, tip[2]]];
+              addTubeMesh(bar, [0.042, 0.058, 0.032], 7, C.stigma, 2, tmpV, tmpI, baseArr);
+            } else {
+              const tang = cross3(up, outV);
+              const bar = [];
+              for (let b = 0; b < 7; b++) {
+                const al = -1 + 2 * b / 6;
+                bar.push([tip[0] + 0.10 * al * tang[0], tip[1] - 0.03 * al * al, tip[2] + 0.10 * al * tang[2]]);
+              }
+              addTubeMesh(bar, [0.016, 0.038, 0.042, 0.038, 0.016], 6, C.anther, 2, tmpV, tmpI, baseArr);
+            }
+          }
+          const sBase = sV.length / 12;
+          for (let q = 0; q < tmpV.length; q += 11) {
+            // Re-pack with lilyIdx in slot 9, matId in slot 10, arrive in slot 11
+            sV.push(tmpV[q], tmpV[q + 1], tmpV[q + 2], tmpV[q + 3], tmpV[q + 4], tmpV[q + 5], tmpV[q + 6], tmpV[q + 7], tmpV[q + 8], li, tmpV[q + 9], tmpV[q + 10]);
+          }
+          for (let q = 0; q < tmpI.length; q++) sI.push(sBase + tmpI[q]);
+        }
+
+        // 7. Blue Morpho Butterfly Wing & Body Mesh (pre-built local template, posed each frame)
+        {
+          const half = BUTTERFLY_SPAN * 0.5;
+          const foreAngs = [-12, 2, 22, 42, 58, 72], foreR = [0.40, 0.74, 0.96, 1.08, 0.80, 0.0];
+          const hindAngs = [-84, -70, -48, -28, -8, 6], hindR = [0.0, 0.55, 0.80, 0.80, 0.66, 0.0];
+          const wPos = [], wCol = [], wIdx = [];
+          const aSteps = 34, rSteps = 10;
+          // Build right wing fan grid, then mirror to left wing
+          for (const side of [1, -1]) {
+            const bV = wPos.length / 2;
+            for (let i = 0; i < aSteps; i++) {
+              const angDeg = -83 + (154 * i) / (aSteps - 1);
+              const ang = angDeg * Math.PI / 180;
+              const lim = Math.max(interpArr(angDeg, foreAngs, foreR), interpArr(angDeg, hindAngs, hindR));
+              for (let j = 0; j < rSteps; j++) {
+                const q = j / (rSteps - 1);
+                const rad = q * lim * half;
+                const wx = Math.cos(ang) * rad;
+                const wz = Math.sin(ang) * rad;
+                let col = mixC(C.morphoLight, C.morphoBlue, sm(0.10, 0.62, q));
+                col = mixC(col, C.morphoEdge, sm(0.80, 0.88, q));
+                if (q > 0.90 && Math.sin(angDeg * 0.42) > 0.72) col = mixC(col, C.morphoDot, sm(0.90, 0.94, q));
+                wPos.push(side * wx, wz);
+                wCol.push(col[0], col[1], col[2]);
+              }
+            }
+            for (let i = 0; i < aSteps - 1; i++) {
+              for (let j = 0; j < rSteps - 1; j++) {
+                const a = bV + i * rSteps + j, b = a + 1, c = a + rSteps, d = c + 1;
+                wIdx.push(a, c, b, b, c, d);
+              }
+            }
+          }
+          // Body + antennae tubes
+          const bV = [], bI = [];
+          addTubeMesh([[0, 0, -0.52 * half], [0, 0.02 * half, 0], [0, 0.02 * half, 0.46 * half]], [0.02 * half, 0.06 * half, 0.09 * half, 0.06 * half, 0.04 * half], 7, C.bodyCol, 7, bV, bI, 0);
+          for (const sg of [-1, 1]) {
+            addTubeMesh([[0, 0.03 * half, 0.42 * half], [sg * 0.12 * half, 0.12 * half, 0.62 * half], [sg * 0.24 * half, 0.16 * half, 0.80 * half]], 0.014, 5, C.bodyCol, 7, bV, bI, 0);
+          }
+          const wingCount = wPos.length / 2;
+          const bodyCount = bV.length / 11;
+          const totVerts = wingCount + bodyCount;
+          const allI = wIdx.slice();
+          for (let q = 0; q < bI.length; q++) allI.push(wingCount + bI[q]);
+          flyWingData = { pos2d: new Float32Array(wPos), col: new Float32Array(wCol), count: wingCount };
+          flyBodyData = { raw: new Float32Array(bV), count: bodyCount };
+
+          const flyInterleaved = new Float32Array(totVerts * 11);
+          for (let i = 0; i < wingCount; i++) {
+            const o = i * 11;
+            flyInterleaved[o + 6] = wCol[i * 3];
+            flyInterleaved[o + 7] = wCol[i * 3 + 1];
+            flyInterleaved[o + 8] = wCol[i * 3 + 2];
+            flyInterleaved[o + 9] = 7;
+            flyInterleaved[o + 10] = 0;
+          }
+          for (let i = 0; i < bodyCount; i++) {
+            const so = i * 11, do_ = (wingCount + i) * 11;
+            for (let k = 6; k < 11; k++) flyInterleaved[do_ + k] = bV[so + k];
+          }
+          flyBufPos = flyInterleaved;
+          const vb = gl.createBuffer(), ib = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+          gl.bufferData(gl.ARRAY_BUFFER, flyBufPos, gl.DYNAMIC_DRAW);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(allI), gl.STATIC_DRAW);
+          bufFly = { vb, ib, count: allI.length, idxType: gl.UNSIGNED_SHORT };
+        }
+
+        // Upload indexed geometry (check true vertex count so universal 16-bit indices are used on mobile WebGL1!)
+        const uintExt = gl.getExtension('OES_element_index_uint');
+        function uploadIndexed(vArr, iArr, strideFloats) {
+          const vb = gl.createBuffer(), ib = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, vb);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vArr), gl.STATIC_DRAW);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+          const vCount = vArr.length / strideFloats;
+          const use32 = !!(uintExt && vCount > 65535);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, use32 ? new Uint32Array(iArr) : new Uint16Array(iArr), gl.STATIC_DRAW);
+          return { vb, ib, count: iArr.length, idxType: use32 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+        }
+        bufStatic = uploadIndexed(stV, stI, 11);
+        bufLily = uploadIndexed(lV, lI, 13);
+        bufStamen = uploadIndexed(sV, sI, 12);
+
+        // 8. Build Intro Butterfly Stardust Particle Buffer
+        const nDots = IS_MOBILE ? 14000 : 24000;
+        const dustData = new Float32Array(nDots * 12); // startPos(3), targetPos(3), col(3), drift(2), arrive(1)
+        const dRng = makeRng(5);
+        for (let i = 0; i < nDots; i++) {
+          // Pick a bouquet surface point (preferring lilies slightly)
+          let pick = dustPool[Math.floor(dRng() * dustPool.length)];
+          if (pick.w < 1.5 && dRng() < 0.35) pick = dustPool[Math.floor(dRng() * dustPool.length)];
+          const arr = pick.arrive;
+          const launchT = clamp(arr - INTRO_FLIGHT, 0, 1);
+          const bp = butterflyPath((launchT - 1.0) * INTRO_SECONDS);
+          const spx = bp[0] + (dRng() - 0.5) * 0.42;
+          const spy = bp[1] + (dRng() - 0.5) * 0.42;
+          const spz = bp[2] + (dRng() - 0.5) * 0.42;
+          const peak = Math.max(pick.col[0], pick.col[1], pick.col[2], 0.01);
+          const boost = Math.max(1.0, 0.78 / peak);
+          const o = i * 12;
+          dustData[o] = spx; dustData[o + 1] = spy; dustData[o + 2] = spz;
+          dustData[o + 3] = pick.pos[0]; dustData[o + 4] = pick.pos[1]; dustData[o + 5] = pick.pos[2];
+          dustData[o + 6] = Math.min(1, pick.col[0] * boost);
+          dustData[o + 7] = Math.min(1, pick.col[1] * boost);
+          dustData[o + 8] = Math.min(1, pick.col[2] * boost);
+          dustData[o + 9] = (dRng() - 0.5) * 0.85;
+          dustData[o + 10] = 0.08 + dRng() * 0.52;
+          dustData[o + 11] = arr;
+        }
+        const dvb = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, dvb);
+        gl.bufferData(gl.ARRAY_BUFFER, dustData, gl.STATIC_DRAW);
+        bufDust = { vb: dvb, count: nDots };
+
+        // Fullscreen Quad for Pass 2
+        const qvb = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, qvb);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        bufQuad = qvb;
+      }
+
+      function buildShaders() {
+        const COMMON_FS = `
+          precision mediump float;
+          uniform float uDepthPass;
+          uniform float uIntroT;
+          varying vec3 vPos;
+          varying vec3 vNrm;
+          varying vec3 vCol;
+          varying float vMat;
+          varying float vArrive;
+          varying float vDepth;
+          void main() {
+            if (uIntroT < 0.999 && vArrive > 0.0 && uIntroT < vArrive) discard;
+            if (uDepthPass > 0.5) {
+              float zn = clamp((vDepth - 6.0) / 22.0, 0.0, 0.999);
+              float hi = floor(zn * 255.0) / 255.0;
+              float lo = fract(zn * 255.0);
+              gl_FragColor = vec4(hi, lo, 0.0, 1.0);
+              return;
+            }
+            vec3 viewDir = normalize(vec3(0.0, 0.0, 17.5) - vPos);
+            vec3 n = normalize(vNrm);
+            float facing = dot(n, viewDir);
+            if (facing < 0.0) { n = -n; facing = -facing; }
+            vec3 keyL = normalize(vec3(-0.50, 0.68, 0.54));
+            vec3 rimL = normalize(vec3(0.80, 0.35, 0.10));
+            float diff = max((dot(n, keyL) + 0.35) / 1.35, 0.0);
+            float rim = max(dot(n, rimL), 0.0) * pow(1.0 - facing, 2.0);
+            float mirror = max(dot(n, normalize(keyL + viewDir)), 0.0);
+
+            float m = floor(vMat + 0.5);
+            float amb = 0.58; float shine = 0.16;
+            if (m < 1.5) { amb = 0.58; shine = 0.17; }
+            else if (m < 2.5) { amb = 0.60; shine = 0.28; }
+            else if (m < 3.5) { amb = 0.56; shine = 0.08; }
+            else if (m < 4.5) { amb = 0.46; shine = 0.14; }
+            else if (m < 5.5) { amb = 0.64; shine = 0.12; }
+            else if (m < 6.5) { amb = 0.64; shine = 0.40; }
+            else if (m < 7.5) { amb = 0.74; shine = 0.38; }
+            else { amb = 0.70; shine = 0.30; }
+
+            float light = amb + (1.24 - amb) * diff + 0.38 * rim;
+            vec3 col = vCol * light;
+            if (m < 1.5 || m > 7.5) {
+              float sh = clamp(1.06 - light, 0.0, 0.42) * 1.75;
+              col *= 1.0 + sh * (vec3(0.95, 0.58, 0.78) - 1.0);
+            }
+            col += vec3(shine * pow(mirror, 22.0));
+            float glint = m > 7.5 ? smoothstep(0.84, 0.98, mirror) : 0.0;
+            if (glint > 0.2) col = mix(col, vec3(1.25), min(glint, 1.0));
+            if (uIntroT < 0.999 && vArrive > 0.0) {
+              float age = (uIntroT - vArrive) * 4.2;
+              float fresh = exp(-max(0.0, age) / 0.14);
+              col = mix(col, vec3(1.15, 1.02, 1.08), 0.72 * fresh);
+            }
+            float outMat = glint > 0.45 ? 8.0 : m;
+            // Pack at 0.78x into 8-bit FBO so bright highlights up to 1.28 survive intact!
+            gl_FragColor = vec4(clamp(col * 0.78, 0.0, 1.0), (outMat + 0.5) / 16.0);
+          }
+        `;
+
+        // Program 1: Static Bouquet + Orbiting Butterfly
+        progStatic = makeProg(`
+          attribute vec3 aPos, aNrm, aCol;
+          attribute vec2 aMeta;
+          uniform mat3 uTurn;
+          uniform vec2 uScale, uPan;
+          uniform float uCamDist;
+          varying vec3 vPos, vNrm, vCol;
+          varying float vMat, vArrive, vDepth;
+          void main() {
+            vec3 wp = uTurn * aPos;
+            vec3 wn = uTurn * aNrm;
+            float d = uCamDist - wp.z;
+            vPos = wp; vNrm = wn; vCol = aCol; vMat = aMeta.x; vArrive = aMeta.y; vDepth = d;
+            float cz = ((d - 6.0) / 22.0 * 2.0 - 1.0) * d;
+            gl_Position = vec4((wp.x - uPan.x) * uScale.x, (wp.y - uPan.y) * uScale.y, cz, d);
+          }
+        `, COMMON_FS);
+
+        // Program 2: Dynamic GPU-Blooming 9 Stargazer Lilies + Dewdrops
+        progLily = makeProg(`
+          attribute vec4 aLilyInfo; // x=lilyIdx, y=kind(0/1), z=s, w=phi
+          attribute vec4 aSurf;     // x=across, y=lift, z=tiltV, w=tiltS
+          attribute vec3 aCol;
+          attribute vec2 aMeta;
+          uniform mat3 uTurn;
+          uniform vec2 uScale, uPan;
+          uniform float uCamDist;
+          uniform vec3 uOrig[12], uFX[12], uFY[12], uFZ[12];
+          uniform float uSize[12], uBloom[12];
+          varying vec3 vPos, vNrm, vCol;
+          varying float vMat, vArrive, vDepth;
+
+          float evalDeg(float s, float k0, float k1, float k2, float k3, float k4, float k5) {
+            float u = clamp(s, 0.0, 1.0) * 5.0;
+            if (u < 1.0) return mix(k0, k1, u);
+            if (u < 2.0) return mix(k1, k2, u - 1.0);
+            if (u < 3.0) return mix(k2, k3, u - 2.0);
+            if (u < 4.0) return mix(k3, k4, u - 3.0);
+            return mix(k4, k5, u - 4.0);
+          }
+
+          float thetaAt(float s, float bl, float kind) {
+            float cl = evalDeg(s, 24.0, 14.0, 4.0, -4.0, -10.0, -15.0);
+            float op = kind < 0.5
+              ? evalDeg(s, 22.0, 38.0, 56.0, 76.0, 108.0, 158.0)
+              : evalDeg(s, 26.0, 43.0, 64.0, 88.0, 124.0, 176.0);
+            return radians(mix(cl, op, bl));
+          }
+
+          void main() {
+            int li = int(aLilyInfo.x + 0.5);
+            vec3 orig = uOrig[0]; vec3 fx = uFX[0]; vec3 fy = uFY[0]; vec3 fz = uFZ[0];
+            float sz = uSize[0]; float bl = uBloom[0];
+            for (int i = 1; i < 12; i++) {
+              if (i == li) { orig = uOrig[i]; fx = uFX[i]; fy = uFY[i]; fz = uFZ[i]; sz = uSize[i]; bl = uBloom[i]; }
+            }
+            float kind = aLilyInfo.y;
+            float sVal = aLilyInfo.z;
+            float phi = aLilyInfo.w;
+
+            // 16-step midpoint integration along petal arc (matches Python curve to < 0.004!)
+            float r = 0.05; float h = 0.0;
+            float ds = sVal / 16.0;
+            float stepL = 1.22 * ds;
+            for (int i = 0; i < 16; i++) {
+              float si = (float(i) + 0.5) * ds;
+              float th = thetaAt(si, bl, kind);
+              r += sin(th) * stepL;
+              h += cos(th) * stepL;
+            }
+            r = max(r, 0.01);
+            float thEnd = thetaAt(sVal, bl, kind);
+            float sn = sin(thEnd), cs = cos(thEnd);
+
+            float across = aSurf.x * (0.55 + 0.45 * bl);
+            float lift = aSurf.y;
+            float radial = r - lift * cs;
+            float height = h + lift * sn;
+            float cp = cos(phi), sp = sin(phi);
+            vec3 locP = vec3(radial * cp - across * sp, height, radial * sp + across * cp) * sz;
+
+            float nr = aSurf.w * sn - cs;
+            float nh = sn + aSurf.w * cs;
+            vec3 locN = normalize(vec3(nr * cp - aSurf.z * sp, nh, nr * sp + aSurf.z * cp));
+
+            vec3 worldP = orig + fx * locP.x + fy * locP.y + fz * locP.z;
+            vec3 worldN = normalize(fx * locN.x + fy * locN.y + fz * locN.z);
+
+            vec3 wp = uTurn * worldP;
+            vec3 wn = uTurn * worldN;
+            float d = uCamDist - wp.z;
+            vPos = wp; vNrm = wn; vCol = aCol; vMat = aMeta.x; vArrive = aMeta.y; vDepth = d;
+            float cz = ((d - 6.0) / 22.0 * 2.0 - 1.0) * d;
+            gl_Position = vec4((wp.x - uPan.x) * uScale.x, (wp.y - uPan.y) * uScale.y, cz, d);
+          }
+        `, COMMON_FS);
+
+        // Program 3: Dynamic Lily Stamens & Pistils
+        progStamen = makeProg(`
+          attribute vec3 aPos, aNrm, aCol, aMeta3; // x=lilyIdx, y=matId, z=arrive
+          uniform mat3 uTurn;
+          uniform vec2 uScale, uPan;
+          uniform float uCamDist;
+          uniform vec3 uOrig[12], uFX[12], uFY[12], uFZ[12];
+          uniform float uSize[12], uBloom[12];
+          varying vec3 vPos, vNrm, vCol;
+          varying float vMat, vArrive, vDepth;
+          void main() {
+            int li = int(aMeta3.x + 0.5);
+            vec3 orig = uOrig[0]; vec3 fx = uFX[0]; vec3 fy = uFY[0]; vec3 fz = uFZ[0];
+            float sz = uSize[0]; float bl = uBloom[0];
+            for (int i = 1; i < 12; i++) {
+              if (i == li) { orig = uOrig[i]; fx = uFX[i]; fy = uFY[i]; fz = uFZ[i]; sz = uSize[i]; bl = uBloom[i]; }
+            }
+            float grow = 0.35 + 0.65 * bl;
+            vec3 locP = aPos * vec3(grow * grow, grow, grow * grow) * sz;
+            vec3 worldP = orig + fx * locP.x + fy * locP.y + fz * locP.z;
+            vec3 worldN = normalize(fx * aNrm.x + fy * aNrm.y + fz * aNrm.z);
+            vec3 wp = uTurn * worldP;
+            vec3 wn = uTurn * worldN;
+            float d = uCamDist - wp.z;
+            vPos = wp; vNrm = wn; vCol = aCol; vMat = aMeta3.y; vArrive = aMeta3.z; vDepth = d;
+            float cz = ((d - 6.0) / 22.0 * 2.0 - 1.0) * d;
+            gl_Position = vec4((wp.x - uPan.x) * uScale.x, (wp.y - uPan.y) * uScale.y, cz, d);
+          }
+        `, COMMON_FS);
+
+        // Program 4: Fullscreen Code-Token / ASCII + Contact Outline Composite
+        progPost = makeProg(`
+          attribute vec2 aQuad;
+          varying vec2 vUv;
+          void main() {
+            vUv = aQuad * 0.5 + 0.5;
+            gl_Position = vec4(aQuad, 0.0, 1.0);
+          }
+        `, `
+          precision mediump float;
+          uniform sampler2D uColorTex, uDepthTex, uGlyphTex, uTokenTex;
+          uniform vec2 uGrid, uFboRes;
+          varying vec2 vUv;
+
+          float readDepth(vec2 uv) {
+            vec4 d = texture2D(uDepthTex, clamp(uv, 0.001, 0.999));
+            float zn = d.r + d.g / 255.0;
+            return zn > 0.995 ? 99.0 : (6.0 + zn * 22.0);
+          }
+
+          void main() {
+            vec2 gPos = vUv * uGrid;
+            vec2 cell = floor(gPos);
+            vec2 local = fract(gPos);
+            vec2 cellCenter = (cell + 0.5) / uGrid;
+
+            // Sample crisp high-res floral detail right at vUv (eliminates blocky mosaic blur!)
+            vec2 px = 0.5 / uFboRes;
+            vec4 s0 = texture2D(uColorTex, vUv);
+            vec4 s1 = texture2D(uColorTex, vUv + vec2(px.x, 0.0));
+            vec4 s2 = texture2D(uColorTex, vUv + vec2(0.0, px.y));
+            vec4 s3 = texture2D(uColorTex, vUv + vec2(-px.x, -px.y));
+
+            float cov = 0.0;
+            vec3 acc = vec3(0.0);
+            float matId = 0.0;
+            if (s0.a > 0.03) { acc += s0.rgb * 2.0; cov += 2.0; matId = floor(s0.a * 16.0); }
+            if (s1.a > 0.03) { acc += s1.rgb; cov += 1.0; if (matId < 0.5) matId = floor(s1.a * 16.0); }
+            if (s2.a > 0.03) { acc += s2.rgb; cov += 1.0; if (matId < 0.5) matId = floor(s2.a * 16.0); }
+            if (s3.a > 0.03) { acc += s3.rgb; cov += 1.0; if (matId < 0.5) matId = floor(s3.a * 16.0); }
+
+            if (cov < 1.0 || matId < 0.5) {
+              gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+              return;
+            }
+
+            // Unpack HDR-encoded floral color with luminous studio brightness + vibrance lift
+            vec3 col = (acc / cov) * 1.56;
+            float baseLum = dot(col, vec3(0.30, 0.59, 0.11));
+            col = mix(vec3(baseLum), col, 1.18);
+
+            // Crisp thin contact outlines separating overlapping petals & roses
+            vec2 dStep = 0.65 / uGrid;
+            float dc = readDepth(vUv);
+            float dMin = min(
+              min(readDepth(vUv + vec2(-dStep.x, 0.0)), readDepth(vUv + vec2(dStep.x, 0.0))),
+              min(readDepth(vUv + vec2(0.0, -dStep.y)), readDepth(vUv + vec2(0.0, dStep.y)))
+            );
+            float outline = 1.0 - 0.36 * smoothstep(0.12, 0.52, dc - dMin);
+            col *= outline;
+
+            float lum = dot(col, vec3(0.30, 0.59, 0.11));
+            if (lum < 0.02) {
+              gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0);
+              return;
+            }
+
+            // Select monospace code token for this material + luminance tier
+            vec4 cellMat = texture2D(uColorTex, cellCenter);
+            float tokMat = cellMat.a > 0.03 ? floor(cellMat.a * 16.0) : matId;
+            float tier = (lum > 0.24 ? 1.0 : 0.0) + (lum > 0.52 ? 1.0 : 0.0);
+            float tokRow = clamp(tokMat * 3.0 + tier, 0.0, 26.0);
+            vec4 tokInfo = texture2D(uTokenTex, vec2(0.5 / 16.0, (tokRow + 0.5) / 32.0));
+            float tokLen = max(1.0, floor(tokInfo.g * 255.0 + 0.5));
+            float topRow = (uGrid.y - 1.0) - cell.y;
+            float charIdx = mod(cell.x + 5.0 * topRow, tokLen);
+            float gIdx = floor(texture2D(uTokenTex, vec2((charIdx + 0.5) / 16.0, (tokRow + 0.5) / 32.0)).r * 255.0 + 0.5);
+
+            float gx = mod(gIdx, 8.0);
+            float gy = floor(gIdx / 8.0);
+            vec2 glyphUv = vec2((gx + local.x) / 8.0, (gy + (1.0 - local.y)) / 8.0);
+            float ink = texture2D(uGlyphTex, glyphUv).r;
+
+            // Bright crisp code-token weave: vibrant petal base (0.72) + glowing character strokes (1.16)
+            float mask = 0.72 + 0.44 * ink;
+            vec3 finalCol = clamp(col * mask, 0.0, 1.0);
+            gl_FragColor = vec4(finalCol, 1.0);
+          }
+        `);
+
+        // Program 5: Intro Butterfly Cyan Stardust Particles
+        progDust = makeProg(`
+          attribute vec3 aStart, aTarget, aCol;
+          attribute vec2 aDrift;
+          attribute float aArrive;
+          uniform mat3 uTurn, uView;
+          uniform vec2 uScale, uPan;
+          uniform float uCamDist, uIntroT, uDotSize;
+          varying vec3 vCol;
+          varying float vVis;
+          void main() {
+            float p = 1.0 + (uIntroT - aArrive) / 0.22;
+            if (p <= 0.0 || p >= 1.0) {
+              vVis = 0.0;
+              gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+              gl_PointSize = 0.0;
+              return;
+            }
+            float ease = p * p * (3.0 - 2.0 * p);
+            vec3 sRot = uView * aStart;
+            vec3 tRot = uTurn * aTarget;
+            vec3 wp = mix(sRot, tRot, ease);
+            wp.xy += aDrift * sin(3.14159265 * p);
+            float d = uCamDist - wp.z;
+            vVis = 1.0;
+            vCol = mix(aCol, vec3(0.588, 0.886, 1.0), 0.85 * pow(1.0 - p, 1.5));
+            gl_PointSize = uDotSize;
+            gl_Position = vec4((wp.x - uPan.x) * uScale.x, (wp.y - uPan.y) * uScale.y, 0.0, d);
+          }
+        `, `
+          precision mediump float;
+          varying vec3 vCol;
+          varying float vVis;
+          void main() {
+            if (vVis < 0.5) discard;
+            gl_FragColor = vec4(vCol, 0.95);
+          }
+        `);
+      }
+
+      function ensureFBOs(wPx, hPx, dpr) {
+        // Crisp fine character cells + HD color/depth FBOs for razor-sharp petals & code tokens
+        const targetCharPx = (IS_MOBILE ? 5.8 : 7.2) * dpr;
+        cellW = Math.max(4, Math.round(targetCharPx * 0.62));
+        cellH = Math.max(5, Math.round(targetCharPx * 0.94));
+        cols = Math.max(46, Math.round(wPx / cellW));
+        rows = Math.max(64, Math.round(hPx / cellH));
+        const resScale = Math.min(1.0, (IS_MOBILE ? 920 : 1280) / Math.max(wPx, hPx));
+        fboW = Math.max(cols * 2, Math.round(wPx * resScale));
+        fboH = Math.max(rows * 2, Math.round(hPx * resScale));
+        const key = `${fboW}x${fboH}_${cols}x${rows}`;
+        if (key === lastResizeKey) return;
+        lastResizeKey = key;
+
+        function makeTarget(tw, th, oldFbo, oldTex, oldRbo) {
+          if (oldFbo) gl.deleteFramebuffer(oldFbo);
+          if (oldTex) gl.deleteTexture(oldTex);
+          if (oldRbo) gl.deleteRenderbuffer(oldRbo);
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          const rbo = gl.createRenderbuffer();
+          gl.bindRenderbuffer(gl.RENDERBUFFER, rbo);
+          gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, tw, th);
+          const fbo = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rbo);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          return [fbo, tex, rbo];
+        }
+        [fboColor, texColor, rboColor] = makeTarget(fboW, fboH, fboColor, texColor, rboColor);
+        [fboDepth, texDepth, rboDepth] = makeTarget(fboW, fboH, fboDepth, texDepth, rboDepth);
+      }
+
+      function updateButterflyBuffer(seconds) {
+        const phase = TAU * seconds / LOOP_SECONDS;
+        const beat = Math.sin(30 * phase);
+        const flap = (24 + 40 * beat) * Math.PI / 180;
+        const cf = Math.cos(flap), sf = Math.sin(flap);
+        const pAhead = butterflyPath(seconds + 0.04), pBack = butterflyPath(seconds - 0.04);
+        const ahead = norm3([pAhead[0] - pBack[0], (pAhead[1] - pBack[1]) * 0.6, pAhead[2] - pBack[2]]);
+        const side = norm3(cross3([-0.15, 1.0, 0.75], ahead));
+        const up = cross3(ahead, side);
+        const where = butterflyPath(seconds);
+        where[1] -= 0.05 * beat;
+
+        const w2 = flyWingData.pos2d, wCnt = flyWingData.count;
+        const halfW = wCnt / 2;
+        for (let i = 0; i < wCnt; i++) {
+          const isRight = i < halfW;
+          const x = w2[i * 2], z = w2[i * 2 + 1];
+          const lx = x * cf, ly = Math.abs(x) * sf, lz = z;
+          const nx = isRight ? -sf : sf, ny = cf, nz = 0;
+          const o = i * 11;
+          flyBufPos[o]     = side[0] * lx + up[0] * ly + ahead[0] * lz + where[0];
+          flyBufPos[o + 1] = side[1] * lx + up[1] * ly + ahead[1] * lz + where[1];
+          flyBufPos[o + 2] = side[2] * lx + up[2] * ly + ahead[2] * lz + where[2];
+          flyBufPos[o + 3] = side[0] * nx + up[0] * ny + ahead[0] * nz;
+          flyBufPos[o + 4] = side[1] * nx + up[1] * ny + ahead[1] * nz;
+          flyBufPos[o + 5] = side[2] * nx + up[2] * ny + ahead[2] * nz;
+        }
+        const bRaw = flyBodyData.raw, bCnt = flyBodyData.count;
+        for (let i = 0; i < bCnt; i++) {
+          const so = i * 11, do_ = (wCnt + i) * 11;
+          const lx = bRaw[so], ly = bRaw[so + 1], lz = bRaw[so + 2];
+          const nx = bRaw[so + 3], ny = bRaw[so + 4], nz = bRaw[so + 5];
+          flyBufPos[do_]     = side[0] * lx + up[0] * ly + ahead[0] * lz + where[0];
+          flyBufPos[do_ + 1] = side[1] * lx + up[1] * ly + ahead[1] * lz + where[1];
+          flyBufPos[do_ + 2] = side[2] * lx + up[2] * ly + ahead[2] * lz + where[2];
+          flyBufPos[do_ + 3] = side[0] * nx + up[0] * ny + ahead[0] * nz;
+          flyBufPos[do_ + 4] = side[1] * nx + up[1] * ny + ahead[1] * nz;
+          flyBufPos[do_ + 5] = side[2] * nx + up[2] * ny + ahead[2] * nz;
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufFly.vb);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, flyBufPos);
+      }
+
+      function resetAttribs() {
+        for (let a = 0; a < 6; a++) gl.disableVertexAttribArray(a);
+      }
+
+      function drawScenePass(depthFlag, turnMat, viewMat, scaleXY, panXY, introT, blooms) {
+        // 1. Static bouquet (paper, ribbon, foliage, roses)
+        resetAttribs();
+        gl.useProgram(progStatic);
+        gl.uniformMatrix3fv(gl.getUniformLocation(progStatic, 'uTurn'), false, turnMat);
+        gl.uniform2f(gl.getUniformLocation(progStatic, 'uScale'), scaleXY[0], scaleXY[1]);
+        gl.uniform2f(gl.getUniformLocation(progStatic, 'uPan'), panXY[0], panXY[1]);
+        gl.uniform1f(gl.getUniformLocation(progStatic, 'uCamDist'), CAM_DIST);
+        gl.uniform1f(gl.getUniformLocation(progStatic, 'uDepthPass'), depthFlag);
+        gl.uniform1f(gl.getUniformLocation(progStatic, 'uIntroT'), introT);
+
+        function bindStaticBuf(buf) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf.vb);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf.ib);
+          const lP = gl.getAttribLocation(progStatic, 'aPos'), lN = gl.getAttribLocation(progStatic, 'aNrm');
+          const lC = gl.getAttribLocation(progStatic, 'aCol'), lM = gl.getAttribLocation(progStatic, 'aMeta');
+          gl.enableVertexAttribArray(lP); gl.vertexAttribPointer(lP, 3, gl.FLOAT, false, 44, 0);
+          gl.enableVertexAttribArray(lN); gl.vertexAttribPointer(lN, 3, gl.FLOAT, false, 44, 12);
+          gl.enableVertexAttribArray(lC); gl.vertexAttribPointer(lC, 3, gl.FLOAT, false, 44, 24);
+          gl.enableVertexAttribArray(lM); gl.vertexAttribPointer(lM, 2, gl.FLOAT, false, 44, 36);
+          gl.drawElements(gl.TRIANGLES, buf.count, buf.idxType, 0);
+        }
+        bindStaticBuf(bufStatic);
+
+        // Butterfly uses viewMat (independent world orbit around bouquet)
+        gl.uniformMatrix3fv(gl.getUniformLocation(progStatic, 'uTurn'), false, viewMat);
+        bindStaticBuf(bufFly);
+
+        // 2. Dynamic 9 Stargazer Lilies + Dewdrops
+        resetAttribs();
+        gl.useProgram(progLily);
+        gl.uniformMatrix3fv(gl.getUniformLocation(progLily, 'uTurn'), false, turnMat);
+        gl.uniform2f(gl.getUniformLocation(progLily, 'uScale'), scaleXY[0], scaleXY[1]);
+        gl.uniform2f(gl.getUniformLocation(progLily, 'uPan'), panXY[0], panXY[1]);
+        gl.uniform1f(gl.getUniformLocation(progLily, 'uCamDist'), CAM_DIST);
+        gl.uniform1f(gl.getUniformLocation(progLily, 'uDepthPass'), depthFlag);
+        gl.uniform1f(gl.getUniformLocation(progLily, 'uIntroT'), introT);
+        gl.uniform3fv(gl.getUniformLocation(progLily, 'uOrig'), lilyOrigins);
+        gl.uniform3fv(gl.getUniformLocation(progLily, 'uFX'), lilyFrameX);
+        gl.uniform3fv(gl.getUniformLocation(progLily, 'uFY'), lilyFrameY);
+        gl.uniform3fv(gl.getUniformLocation(progLily, 'uFZ'), lilyFrameZ);
+        gl.uniform1fv(gl.getUniformLocation(progLily, 'uSize'), lilySize);
+        gl.uniform1fv(gl.getUniformLocation(progLily, 'uBloom'), blooms);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufLily.vb);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufLily.ib);
+        const llI = gl.getAttribLocation(progLily, 'aLilyInfo'), llS = gl.getAttribLocation(progLily, 'aSurf');
+        const llC = gl.getAttribLocation(progLily, 'aCol'), llM = gl.getAttribLocation(progLily, 'aMeta');
+        gl.enableVertexAttribArray(llI); gl.vertexAttribPointer(llI, 4, gl.FLOAT, false, 52, 0);
+        gl.enableVertexAttribArray(llS); gl.vertexAttribPointer(llS, 4, gl.FLOAT, false, 52, 16);
+        gl.enableVertexAttribArray(llC); gl.vertexAttribPointer(llC, 3, gl.FLOAT, false, 52, 32);
+        gl.enableVertexAttribArray(llM); gl.vertexAttribPointer(llM, 2, gl.FLOAT, false, 52, 44);
+        gl.drawElements(gl.TRIANGLES, bufLily.count, bufLily.idxType, 0);
+
+        // 3. Dynamic Lily Stamens & Pistils
+        resetAttribs();
+        gl.useProgram(progStamen);
+        gl.uniformMatrix3fv(gl.getUniformLocation(progStamen, 'uTurn'), false, turnMat);
+        gl.uniform2f(gl.getUniformLocation(progStamen, 'uScale'), scaleXY[0], scaleXY[1]);
+        gl.uniform2f(gl.getUniformLocation(progStamen, 'uPan'), panXY[0], panXY[1]);
+        gl.uniform1f(gl.getUniformLocation(progStamen, 'uCamDist'), CAM_DIST);
+        gl.uniform1f(gl.getUniformLocation(progStamen, 'uDepthPass'), depthFlag);
+        gl.uniform1f(gl.getUniformLocation(progStamen, 'uIntroT'), introT);
+        gl.uniform3fv(gl.getUniformLocation(progStamen, 'uOrig'), lilyOrigins);
+        gl.uniform3fv(gl.getUniformLocation(progStamen, 'uFX'), lilyFrameX);
+        gl.uniform3fv(gl.getUniformLocation(progStamen, 'uFY'), lilyFrameY);
+        gl.uniform3fv(gl.getUniformLocation(progStamen, 'uFZ'), lilyFrameZ);
+        gl.uniform1fv(gl.getUniformLocation(progStamen, 'uSize'), lilySize);
+        gl.uniform1fv(gl.getUniformLocation(progStamen, 'uBloom'), blooms);
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, bufStamen.vb);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufStamen.ib);
+        const sP = gl.getAttribLocation(progStamen, 'aPos'), sN = gl.getAttribLocation(progStamen, 'aNrm');
+        const sC = gl.getAttribLocation(progStamen, 'aCol'), sM = gl.getAttribLocation(progStamen, 'aMeta3');
+        gl.enableVertexAttribArray(sP); gl.vertexAttribPointer(sP, 3, gl.FLOAT, false, 48, 0);
+        gl.enableVertexAttribArray(sN); gl.vertexAttribPointer(sN, 3, gl.FLOAT, false, 48, 12);
+        gl.enableVertexAttribArray(sC); gl.vertexAttribPointer(sC, 3, gl.FLOAT, false, 48, 24);
+        gl.enableVertexAttribArray(sM); gl.vertexAttribPointer(sM, 3, gl.FLOAT, false, 48, 36);
+        gl.drawElements(gl.TRIANGLES, bufStamen.count, bufStamen.idxType, 0);
+      }
+
+      function initOnce(canvas) {
+        if (initialized) return true;
+        try {
+          gl = canvas.getContext('webgl', { antialias: false, alpha: false, depth: true, powerPreference: 'high-performance' });
+          if (!gl) { webglFailed = true; return false; }
+          buildAsciiTextures();
+          buildAllGeometry();
+          buildShaders();
+
+          // Drag to spin bouquet interactively
+          canvas.addEventListener('pointerdown', (e) => {
+            if (currentStage !== 1) return;
+            dragging = true; lastX = e.clientX; lastY = e.clientY;
+            $('#lilyDragHint').classList.remove('show');
+          });
+          window.addEventListener('pointerup', () => { dragging = false; });
+          window.addEventListener('pointercancel', () => { dragging = false; });
+          window.addEventListener('pointermove', (e) => {
+            if (!dragging || currentStage !== 1) return;
+            const dx = e.clientX - lastX, dy = e.clientY - lastY;
+            lastX = e.clientX; lastY = e.clientY;
+            userYawTarget += dx * 0.0085;
+            userTiltTarget = clamp(userTiltTarget + dy * 0.0045, -0.32, 0.36);
+          }, { passive: true });
+
+          initialized = true;
+          return true;
+        } catch (err) {
+          webglFailed = true;
+          return false;
         }
       }
 
-      function drawPetal(ctx, len, wid, wireA, fillP, spList, glitterList, now, withGlitter = true) {
-        const trace = () => {
-          ctx.beginPath(); ctx.moveTo(0, 0);
-          ctx.bezierCurveTo(wid * 0.65, -len * 0.18, wid * 0.9, -len * 0.54, wid * 0.44, -len * 0.8);
-          ctx.quadraticCurveTo(wid * 0.16, -len * 0.93, 0, -len);
-          ctx.quadraticCurveTo(-wid * 0.16, -len * 0.93, -wid * 0.44, -len * 0.8);
-          ctx.bezierCurveTo(-wid * 0.9, -len * 0.54, -wid * 0.65, -len * 0.18, 0, 0);
-        };
+      function start() {
+        const canvas = $('#lilyCanvas');
+        const phaseTxt = $('#lilyPhaseTxt'), barFill = $('#lilyBarFill');
+        const hudBl = $('#lilyHudBl'), dragHint = $('#lilyDragHint');
+        const banner = $('#lilyBanner'), ctaWrap = $('#lilyCtaWrap'), replayBtn = $('#btnReplayLily');
 
-        if (fillP > 0.01) {
-          ctx.save();
-          if (fillP < 0.995) {
-            ctx.beginPath(); ctx.arc(0, 0, len * (0.08 + fillP * 1.05), 0, Math.PI * 2); ctx.clip();
-          }
-          trace(); ctx.fillStyle = '#ffffff'; ctx.fill();
+        banner.classList.remove('show');
+        ctaWrap.classList.remove('show');
+        replayBtn.classList.remove('show');
+        hudBl.classList.remove('done');
+        dragHint.classList.remove('show');
 
-          ctx.save(); trace(); ctx.clip();
-          const bw = wid * 0.66;
-          const band = ctx.createLinearGradient(0, 0, 0, -len * 0.9);
-          band.addColorStop(0, '#c0185c'); band.addColorStop(0.25, '#df2a78'); band.addColorStop(0.62, '#f9a2c7'); band.addColorStop(1, 'rgba(255,255,255,0)');
-          ctx.beginPath(); ctx.moveTo(0, 4);
-          ctx.bezierCurveTo(bw * 0.82, -len * 0.22, bw * 0.64, -len * 0.64, 0, -len * 0.88);
-          ctx.bezierCurveTo(-bw * 0.64, -len * 0.64, -bw * 0.82, -len * 0.22, 0, 4);
-          ctx.fillStyle = band; ctx.fill();
+        simStart = performance.now();
+        celebrated = false;
+        dragHintShown = false;
+        userYaw = 0; userYawTarget = 0; userTilt = 0; userTiltTarget = 0;
 
-          const throat = ctx.createLinearGradient(0, 0, 0, -len * 0.3);
-          throat.addColorStop(0, '#b6da82'); throat.addColorStop(1, 'rgba(182,218,130,0)');
-          ctx.beginPath(); ctx.moveTo(0, 2);
-          ctx.bezierCurveTo(wid * 0.22, -len * 0.1, wid * 0.14, -len * 0.24, 0, -len * 0.32);
-          ctx.bezierCurveTo(-wid * 0.14, -len * 0.24, -wid * 0.22, -len * 0.1, 0, 2);
-          ctx.fillStyle = throat; ctx.fill();
-
-          ctx.fillStyle = '#6c082d';
-          for (const sp of spList) {
-            ctx.beginPath(); ctx.ellipse(sp.nx * wid, -sp.t * len, sp.r, sp.r * 1.45, 0, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.restore();
-
-          // Fast 2-Layer Iridescent Rim Glow (zero software shadowBlur cost — 10x faster on mobile!)
-          trace();
-          ctx.strokeStyle = 'rgba(255, 130, 195, 0.38)';
-          ctx.lineWidth = 5.4;
-          ctx.stroke();
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
-          ctx.lineWidth = 1.9;
-          ctx.stroke();
-          ctx.restore();
-
-          if (withGlitter) drawPetalGlitter(ctx, len, wid, fillP, glitterList, now);
-        }
-
-        if (wireA > 0.01) {
-          ctx.save(); ctx.globalAlpha = wireA; trace();
-          ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1; ctx.stroke();
-          ctx.strokeStyle = 'rgba(255,224,240,0.62)'; ctx.lineWidth = 0.7;
-          for (const f of [-0.5, -0.25, 0, 0.25, 0.5]) {
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(wid * f * 0.95, -len * 0.48, 0, -len); ctx.stroke();
-          }
-          ctx.restore();
-        }
-      }
-
-      function drawBloom(ctx, x, y, radius, rot, idx, pStamen, pWire, pFill, now, withGlitter = true) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-        if (pStamen > 0.01) {
-          const glow = Math.min(1, pStamen) * (1 - pFill * 0.65);
-          if (glow > 0.01) {
-            const hg = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 0.6);
-            hg.addColorStop(0, `rgba(255,240,248,${(0.9 * glow).toFixed(2)})`);
-            hg.addColorStop(0.4, `rgba(255,115,172,${(0.5 * glow).toFixed(2)})`);
-            hg.addColorStop(1, 'rgba(224,45,121,0)');
-            ctx.fillStyle = hg; ctx.beginPath(); ctx.arc(0, 0, radius * 0.6, 0, Math.PI * 2); ctx.fill();
-          }
-        }
-        if (pWire > 0.01) {
-          const sc = 0.26 + 0.74 * easeOut(pWire);
-          const wireA = Math.min(1, pWire * 1.2) * (1 - easeInOut(Math.max(0, (pFill - 0.38) / 0.62)));
-          for (let i = 0; i < 3; i++) {
-            ctx.save(); ctx.rotate(((i * 2 + 1) * Math.PI) / 3);
-            drawPetal(ctx, radius * 1.0 * sc, radius * 0.44 * sc, wireA, pFill, speckles[idx * 6 + i], edgeGlitterPts[idx * 6 + i], now, withGlitter);
-            ctx.restore();
-          }
-          for (let i = 0; i < 3; i++) {
-            ctx.save(); ctx.rotate((i * 2 * Math.PI) / 3);
-            drawPetal(ctx, radius * 1.08 * sc, radius * 0.48 * sc, wireA, pFill, speckles[idx * 6 + 3 + i], edgeGlitterPts[idx * 6 + 3 + i], now, withGlitter);
-            ctx.restore();
-          }
-        }
-        if (pStamen > 0.01) {
-          const stGrow = easeOut(pStamen);
-          for (let s = 0; s < 6; s++) {
-            const ang = (s * Math.PI) / 3 + 0.34;
-            const slen = radius * (0.45 + (s % 2) * 0.07) * stGrow;
-            const ex = Math.cos(ang) * slen, ey = Math.sin(ang) * slen;
-            ctx.beginPath(); ctx.moveTo(0, 0);
-            ctx.quadraticCurveTo(Math.cos(ang - 0.26) * slen * 0.55, Math.sin(ang - 0.26) * slen * 0.55, ex, ey);
-            ctx.strokeStyle = '#ecfccb'; ctx.lineWidth = Math.max(1.3, radius * 0.016); ctx.stroke();
-            ctx.save(); ctx.translate(ex, ey); ctx.rotate(ang + Math.PI / 2.2);
-            ctx.fillStyle = '#b8431b';
-            ctx.beginPath(); ctx.ellipse(0, 0, Math.max(4.2, radius * 0.065) * stGrow, Math.max(2, radius * 0.028) * stGrow, 0, 0, Math.PI * 2);
-            ctx.fill(); ctx.restore();
-          }
-        }
-        ctx.restore();
-      }
-
-      function drawBloomGlitterOnly(ctx, x, y, radius, rot, idx, now) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
-        for (let i = 0; i < 3; i++) {
-          ctx.save(); ctx.rotate(((i * 2 + 1) * Math.PI) / 3);
-          drawPetalGlitter(ctx, radius * 1.0, radius * 0.44, 1, edgeGlitterPts[idx * 6 + i], now);
-          ctx.restore();
-        }
-        for (let i = 0; i < 3; i++) {
-          ctx.save(); ctx.rotate((i * 2 * Math.PI) / 3);
-          drawPetalGlitter(ctx, radius * 1.08, radius * 0.48, 1, edgeGlitterPts[idx * 6 + 3 + i], now);
-          ctx.restore();
-        }
-        ctx.restore();
-      }
-
-      function getBouquetLayout(w, h) {
-        const cx = w * 0.5, baseY = h + 6;
-        const U = Math.min(w * 0.39, h * 0.18);
-        const stems = [
-          { sx: cx - 5, tx: cx - U * 0.04, ty: h * 0.19, cpx: cx - U * 0.10, cpy: h * 0.56, w: 5.8 },
-          { sx: cx + 7, tx: cx + U * 0.30, ty: h * 0.23, cpx: cx + U * 0.16, cpy: h * 0.58, w: 5.2 },
-          { sx: cx - 10, tx: cx - U * 0.42, ty: h * 0.38, cpx: cx - U * 0.26, cpy: h * 0.66, w: 5.4 },
-          { sx: cx + 8, tx: cx + U * 0.42, ty: h * 0.43, cpx: cx + U * 0.22, cpy: h * 0.70, w: 5.6 },
-          { sx: cx - 2, tx: cx - U * 0.04, ty: h * 0.55, cpx: cx - U * 0.05, cpy: h * 0.78, w: 5.4 }
-        ];
-        const leaves = [
-          { x: cx - 8, y: h * 0.90, a: -2.6, l: U * 1.1, w: U * 0.15 },
-          { x: cx + 8, y: h * 0.88, a: -0.5, l: U * 1.12, w: U * 0.15 },
-          { x: cx - 10, y: h * 0.79, a: -2.4, l: U * 1.2, w: U * 0.16 },
-          { x: cx + 10, y: h * 0.77, a: -0.7, l: U * 1.18, w: U * 0.16 },
-          { x: cx - 12, y: h * 0.68, a: -2.28, l: U * 1.05, w: U * 0.14 },
-          { x: cx + 12, y: h * 0.67, a: -0.84, l: U * 1.08, w: U * 0.14 },
-          { x: cx - 12, y: h * 0.58, a: -2.18, l: U * 0.88, w: U * 0.12 },
-          { x: cx + 12, y: h * 0.59, a: -0.96, l: U * 0.88, w: U * 0.12 },
-          { x: cx - 6, y: h * 0.45, a: -2.06, l: U * 0.68, w: U * 0.10 },
-          { x: cx + 10, y: h * 0.40, a: -1.04, l: U * 0.66, w: U * 0.10 }
-        ];
-        const bloomNodes = [
-          { x: stems[2].tx, y: stems[2].ty, r: U * 0.90, rot: -0.32 },
-          { x: stems[3].tx, y: stems[3].ty, r: U * 0.96, rot: 0.28 },
-          { x: stems[4].tx, y: stems[4].ty, r: U * 1.06, rot: 0.05 }
-        ];
-        return { cx, baseY, U, stems, leaves, bloomNodes };
-      }
-
-      function drawStaticBouquet(ctx, layout, pct, pStem, pStamen, pWire, pFill, now, withDynamicFlares) {
-        const { baseY, U, stems, leaves, bloomNodes } = layout;
-        ctx.lineCap = 'round';
-        for (const st of stems) {
-          const curX = st.sx + (st.tx - st.sx) * pStem, curY = baseY + (st.ty - baseY) * pStem;
-          const sg = ctx.createLinearGradient(st.sx, baseY, curX, curY);
-          sg.addColorStop(0, '#052212'); sg.addColorStop(0.5, '#15803d'); sg.addColorStop(1, '#86efac');
-          ctx.beginPath(); ctx.moveTo(st.sx, baseY);
-          ctx.quadraticCurveTo(st.sx + (st.cpx - st.sx) * pStem, baseY + (st.cpy - baseY) * pStem, curX, curY);
-          ctx.strokeStyle = sg; ctx.lineWidth = st.w; ctx.stroke();
-        }
-
-        const leafGrow = easeOut((pct - 0.18) / 0.25);
-        if (leafGrow > 0.01) {
-          leaves.forEach((lf, i) => drawLeaf(ctx, lf.x, lf.y, lf.a, lf.l, lf.w, easeOut(leafGrow * 1.25 - i * 0.04)));
-        }
-
-        const budWire = Math.min(1, pWire * 1.2) * (1 - easeInOut(Math.max(0, (pFill - 0.35) / 0.65)));
-        const budFill = easeInOut((pct - 0.68) / 0.32);
-        drawBud(ctx, stems[0].tx, stems[0].ty + 4, -0.08, U * 0.62, budWire, budFill, now, withDynamicFlares);
-        drawBud(ctx, stems[1].tx, stems[1].ty + 4, 0.20, U * 0.54, budWire, budFill, now, withDynamicFlares);
-
-        bloomNodes.forEach((bn, idx) => drawBloom(ctx, bn.x, bn.y, bn.r, bn.rot, idx, pStamen, pWire, pFill, now, withDynamicFlares));
-      }
-
-      function ensureCachedBouquet(w, h, dpr, layout, now) {
-        if (cachedBouquet && cachedEpoch === canvasResizeEpoch && cachedW === w && cachedH === h) return cachedBouquet;
-        const off = document.createElement('canvas');
-        off.width = Math.round(w * dpr);
-        off.height = Math.round(h * dpr);
-        const octx = off.getContext('2d');
-        octx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        drawStaticBouquet(octx, layout, 1, 1, 1, 1, 1, now, false);
-        cachedBouquet = off;
-        cachedEpoch = canvasResizeEpoch;
-        cachedW = w;
-        cachedH = h;
-        return cachedBouquet;
-      }
-
-      function frame(now) {
-        if (currentStage !== 1) return;
-        const { ctx, w, h, dpr } = fitCanvas(canvas, 2.2);
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(0, 0, w, h);
-
-        const pct = Math.min(1, (now - startTime) / (DURATION * 1000));
-        barFill.style.width = `${(pct * 100).toFixed(1)}%`;
-        let lbl = 'GROWING STEMS';
-        if (pct >= 0.75) lbl = 'FULL STARGAZER BLOOM';
-        else if (pct >= 0.50) lbl = 'COMPILING PETAL WIREFRAMES';
-        else if (pct >= 0.25) lbl = 'GENERATING STAMEN STARBURSTS';
-        phaseTxt.textContent = `${(pct * 100).toFixed(1)}% — ${lbl}`;
-
-        if (pct >= 1 && !celebrated) {
-          celebrated = true;
-          SoundFX.partyExplosion();
-          haptic([25, 40, 25]);
-          const fl = $('#lightsOnFlash');
-          fl.classList.add('bloom-flash');
-          setTimeout(() => fl.classList.remove('bloom-flash'), 160);
-          fireLilyConfetti();
+        if (!initOnce(canvas)) {
+          // Graceful fallback if WebGL unavailable: jump straight to celebration banner
+          barFill.style.width = '100%';
+          phaseTxt.textContent = '100.0% — FULL STARGAZER BLOOM';
           banner.classList.add('show');
           ctaWrap.classList.add('show');
           replayBtn.classList.add('show');
+          return;
         }
 
-        const pStem = easeOut(pct / 0.25), pStamen = easeOut((pct - 0.25) / 0.25);
-        const pWire = easeOut((pct - 0.50) / 0.25), pFill = easeInOut((pct - 0.75) / 0.25);
+        function frame(now) {
+          if (currentStage !== 1) return;
+          const elapsed = (now - simStart) / 1000;
+          const introT = Math.min(1.0, elapsed / INTRO_SECONDS);
+          const pct = Math.min(1.0, elapsed / BLOOM_DONE_SEC);
+          const seconds = elapsed - INTRO_SECONDS;
+          const phase = TAU * ((Math.max(0, seconds) / LOOP_SECONDS) % 1.0);
 
-        // Soft Stage 1 Bloom Aura swelling behind the 3 Stargazer Lilies (zero lag radial gradient)
-        if (pct > 0.64) {
-          const auraStr = easeInOut((pct - 0.64) / 0.36) * (0.88 + 0.12 * Math.sin(now * 0.0018));
-          const ag = ctx.createRadialGradient(w * 0.5, h * 0.43, 12, w * 0.5, h * 0.45, Math.min(w, h) * 0.58);
-          ag.addColorStop(0, `rgba(216, 27, 96, ${(0.24 * auraStr).toFixed(3)})`);
-          ag.addColorStop(0.45, `rgba(245, 208, 138, ${(0.09 * auraStr).toFixed(3)})`);
-          ag.addColorStop(1, 'rgba(0, 0, 0, 0)');
-          ctx.fillStyle = ag;
-          ctx.fillRect(0, 0, w, h);
-        }
+          // Update progress HUD
+          barFill.style.width = `${(pct * 100).toFixed(1)}%`;
+          let lbl = 'ASSEMBLING BOUQUET STARDUST';
+          if (pct >= 1.0) lbl = 'FULL STARGAZER BLOOM';
+          else if (elapsed >= 3.2) lbl = 'BLOOMING STARGAZER LILIES';
+          else if (elapsed >= 1.6) lbl = 'WEAVING ROSES & RIBBON';
+          phaseTxt.textContent = `${(pct * 100).toFixed(1)}% — ${lbl}`;
 
-        for (const s of stardust) {
-          s.x += s.vx; s.y += s.vy;
-          if (s.y < -0.02) s.y = 1.02; if (s.x < -0.02) s.x = 1.02; if (s.x > 1.02) s.x = -0.02;
-          const a = 0.15 + 0.78 * (0.5 + 0.5 * Math.sin(now * 0.0034 + s.phase));
-          ctx.beginPath(); ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(${s.rgb},${a.toFixed(2)})`; ctx.fill();
-        }
-
-        const layout = getBouquetLayout(w, h);
-        const { cx, baseY, U, stems, bloomNodes } = layout;
-        const sway = pct > 0.88 ? Math.sin(now * 0.0012) * 0.014 : 0;
-
-        ctx.save(); ctx.translate(cx, baseY); ctx.rotate(sway); ctx.translate(-cx, -baseY);
-
-        if (pct >= 1) {
-          // Ultra-fast cached bouquet blit at 100% + live twinkling diamond stars & bud tip flares
-          const baked = ensureCachedBouquet(w, h, dpr, layout, now);
-          ctx.drawImage(baked, 0, 0, w, h);
-          const tw = 0.5 + 0.5 * Math.sin(now * 0.006);
-          [
-            { x: stems[0].tx, y: stems[0].ty + 4, a: -0.08, s: U * 0.62 },
-            { x: stems[1].tx, y: stems[1].ty + 4, a: 0.20, s: U * 0.54 }
-          ].forEach((bd) => {
-            ctx.save(); ctx.translate(bd.x, bd.y); ctx.rotate(bd.a);
-            drawStarFlare(ctx, 0, -bd.s, 6.5, '#ffffff', tw);
-            drawStarFlare(ctx, bd.s * 0.18, -bd.s * 0.65, 4.5, '#ffe5a3', 1 - tw);
-            ctx.restore();
-          });
-          bloomNodes.forEach((bn, idx) => drawBloomGlitterOnly(ctx, bn.x, bn.y, bn.r, bn.rot, idx, now));
-        } else {
-          drawStaticBouquet(ctx, layout, pct, pStem, pStamen, pWire, pFill, now, true);
-        }
-
-        if (pFill > 0.45) {
-          const moteA = Math.min(1, (pFill - 0.45) / 0.45);
-          for (const m of edgeMotes) {
-            m.drift = (m.drift + m.speed) % 1;
-            const bn = bloomNodes[m.bloomIdx];
-            const dist = bn.r * (0.85 + m.drift * 0.65);
-            const mx = bn.x + Math.cos(m.ang) * dist;
-            const my = bn.y + Math.sin(m.ang) * dist - m.drift * 16;
-            const fade = Math.sin(m.drift * Math.PI) * moteA;
-            ctx.globalAlpha = fade; ctx.fillStyle = m.col;
-            ctx.beginPath(); ctx.arc(mx, my, m.r, 0, Math.PI * 2); ctx.fill();
+          if (pct >= 1.0 && !celebrated) {
+            celebrated = true;
+            SoundFX.partyExplosion();
+            haptic([25, 40, 25]);
+            const fl = $('#lightsOnFlash');
+            fl.classList.add('bloom-flash');
+            setTimeout(() => fl.classList.remove('bloom-flash'), 160);
+            fireLilyConfetti();
+            banner.classList.add('show');
+            ctaWrap.classList.add('show');
+            replayBtn.classList.add('show');
+            hudBl.classList.add('done');
+            if (!dragHintShown) {
+              dragHintShown = true;
+              setTimeout(() => { if (currentStage === 1) dragHint.classList.add('show'); }, 800);
+            }
           }
-          ctx.globalAlpha = 1;
+
+          // Resize canvas & FBOs smoothly
+          const dpr = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.75 : 2.0);
+          const wCss = Math.max(1, window.innerWidth), hCss = Math.max(1, window.innerHeight);
+          const wPx = Math.round(wCss * dpr), hPx = Math.round(hCss * dpr);
+          if (canvas.width !== wPx || canvas.height !== hPx) {
+            canvas.width = wPx; canvas.height = hPx;
+          }
+          ensureFBOs(wPx, hPx, dpr);
+
+          // Smooth interactive spin + gentle auto-rotation
+          userYaw += (userYawTarget - userYaw) * 0.08;
+          userTilt += (userTiltTarget - userTilt) * 0.08;
+          const yaw = (elapsed > INTRO_SECONDS ? (elapsed - INTRO_SECONDS) * 0.34 : 0) + 30 * Math.PI / 180 + userYaw;
+          const tilt = BASE_TILT + userTilt;
+          const cy = Math.cos(yaw), sy = Math.sin(yaw), cx = Math.cos(tilt), sx = Math.sin(tilt);
+
+          // Column-major mat3 for GLSL: view = Rx(tilt), turn = Rx(tilt) * Ry(yaw)
+          const viewMat = new Float32Array([
+            1, 0, 0,
+            0, cx, sx,
+            0, -sx, cx
+          ]);
+          const turnMat = new Float32Array([
+            cy, sx * sy, -cx * sy,
+            0,  cx,       sx,
+            sy, -sx * cy, cx * cy
+          ]);
+
+          // Framing: lush zoomed-in bouquet + orbiting butterfly cleanly above the birthday banner & CTA
+          const isPortrait = hCss > wCss;
+          const focal = Math.min(wCss / (isPortrait ? 5.6 : 6.2), hCss / (isPortrait ? 9.4 : 10.0)) * CAM_DIST;
+          const scaleXY = [2.0 * focal / wCss, 2.0 * focal / hCss];
+          const panXY = [0.0, -(isPortrait ? 1.82 : 1.68)];
+
+          // 12-Lily synchronized bloom curve (unfurls cleanly from 2.0s to 6.8s, then breathes softly)
+          const bloomProg = clamp((elapsed - 2.0) / (BLOOM_DONE_SEC - 2.0), 0, 1);
+          const blooms = new Float32Array(12);
+          for (let i = 0; i < 12; i++) {
+            const ord = 0.28 * (1 - i / 11);
+            const opened = sm(0, 1, bloomProg * 1.28 - ord);
+            const breath = 1.0 - 0.042 * (0.5 + 0.5 * Math.sin(2 * phase + lilyOffset[i]));
+            blooms[i] = opened * breath;
+          }
+
+          updateButterflyBuffer(seconds);
+
+          // PASS 1A: Render 3D Bouquet + Butterfly -> fboColor (2x supersampled)
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fboColor);
+          gl.viewport(0, 0, fboW, fboH);
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LEQUAL);
+          gl.disable(gl.BLEND);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          drawScenePass(0.0, turnMat, viewMat, scaleXY, panXY, introT, blooms);
+
+          // PASS 1B: Render Linear Depth -> fboDepth (HD for thin crisp petal outlines)
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fboDepth);
+          gl.viewport(0, 0, fboW, fboH);
+          gl.clearColor(1, 1, 1, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          drawScenePass(1.0, turnMat, viewMat, scaleXY, panXY, introT, blooms);
+
+          // PASS 2: Code-Token / ASCII Composite -> Full-Res Screen
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, wPx, hPx);
+          gl.disable(gl.DEPTH_TEST);
+          gl.useProgram(progPost);
+          gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texColor);
+          gl.uniform1i(gl.getUniformLocation(progPost, 'uColorTex'), 0);
+          gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texDepth);
+          gl.uniform1i(gl.getUniformLocation(progPost, 'uDepthTex'), 1);
+          gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texGlyph);
+          gl.uniform1i(gl.getUniformLocation(progPost, 'uGlyphTex'), 2);
+          gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, texToken);
+          gl.uniform1i(gl.getUniformLocation(progPost, 'uTokenTex'), 3);
+          gl.uniform2f(gl.getUniformLocation(progPost, 'uGrid'), cols, rows);
+          gl.uniform2f(gl.getUniformLocation(progPost, 'uFboRes'), fboW, fboH);
+          resetAttribs();
+          gl.bindBuffer(gl.ARRAY_BUFFER, bufQuad);
+          const lQ = gl.getAttribLocation(progPost, 'aQuad');
+          gl.enableVertexAttribArray(lQ);
+          gl.vertexAttribPointer(lQ, 2, gl.FLOAT, false, 0, 0);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          resetAttribs();
+
+          // PASS 3: Intro Butterfly Cyan Stardust Particles (while introT < 1.0)
+          if (introT < 0.999) {
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            gl.useProgram(progDust);
+            gl.uniformMatrix3fv(gl.getUniformLocation(progDust, 'uTurn'), false, turnMat);
+            gl.uniformMatrix3fv(gl.getUniformLocation(progDust, 'uView'), false, viewMat);
+            gl.uniform2f(gl.getUniformLocation(progDust, 'uScale'), scaleXY[0], scaleXY[1]);
+            gl.uniform2f(gl.getUniformLocation(progDust, 'uPan'), panXY[0], panXY[1]);
+            gl.uniform1f(gl.getUniformLocation(progDust, 'uCamDist'), CAM_DIST);
+            gl.uniform1f(gl.getUniformLocation(progDust, 'uIntroT'), introT);
+            gl.uniform1f(gl.getUniformLocation(progDust, 'uDotSize'), Math.max(1.8, 2.5 * dpr));
+            gl.bindBuffer(gl.ARRAY_BUFFER, bufDust.vb);
+            const dS = gl.getAttribLocation(progDust, 'aStart'), dT = gl.getAttribLocation(progDust, 'aTarget');
+            const dC = gl.getAttribLocation(progDust, 'aCol'), dD = gl.getAttribLocation(progDust, 'aDrift');
+            const dA = gl.getAttribLocation(progDust, 'aArrive');
+            gl.enableVertexAttribArray(dS); gl.vertexAttribPointer(dS, 3, gl.FLOAT, false, 48, 0);
+            gl.enableVertexAttribArray(dT); gl.vertexAttribPointer(dT, 3, gl.FLOAT, false, 48, 12);
+            gl.enableVertexAttribArray(dC); gl.vertexAttribPointer(dC, 3, gl.FLOAT, false, 48, 24);
+            gl.enableVertexAttribArray(dD); gl.vertexAttribPointer(dD, 2, gl.FLOAT, false, 48, 36);
+            gl.enableVertexAttribArray(dA); gl.vertexAttribPointer(dA, 1, gl.FLOAT, false, 48, 44);
+            gl.drawArrays(gl.POINTS, 0, bufDust.count);
+            resetAttribs();
+            gl.disable(gl.BLEND);
+          }
+
+          lilyRaf = requestAnimationFrame(frame);
         }
 
-        ctx.restore();
-
-        for (let i = touchRipples.length - 1; i >= 0; i--) {
-          const tr = touchRipples[i];
-          tr.x += tr.vx; tr.y += tr.vy; tr.vx *= 0.96; tr.vy *= 0.96; tr.life -= 0.022;
-          if (tr.life <= 0) { touchRipples.splice(i, 1); continue; }
-          drawStarFlare(ctx, tr.x, tr.y, tr.sz * tr.life, tr.col, tr.life);
-        }
-
+        cancelAnimationFrame(lilyRaf);
         lilyRaf = requestAnimationFrame(frame);
       }
 
-      cancelAnimationFrame(lilyRaf);
-      lilyRaf = requestAnimationFrame(frame);
+      return { start };
+    })();
+
+    function startStage1Lily() {
+      Stage1Bouquet.start();
     }
 
     $('#btnReplayLily').addEventListener('click', () => {
