@@ -380,7 +380,7 @@
 
 <script>
 // ============================================================================
-// 0. PAGE CURTAIN, TAB TITLE & DEDICATED flowers.mp3 AUDIO (WITH FALLBACKS)
+// 0. PAGE CURTAIN, TAB TITLE & DEDICATED flower.mp3 AUDIO (WITH FALLBACKS)
 // ============================================================================
 const pageCurtain = document.getElementById('pageCurtain');
 requestAnimationFrame(() => requestAnimationFrame(() => pageCurtain.classList.add('clear')));
@@ -406,7 +406,7 @@ function haptic(pat) {
   try { if (navigator.vibrate) navigator.vibrate(pat); } catch (e) {}
 }
 
-const TRACK_QUEUE = ['flowers.mp3', 'music.mp3'];
+const TRACK_QUEUE = ['flower.mp3', 'flowers.mp3', 'music.mp3'];
 let trackIdx = 0, usingSynth = false;
 const bgMusic = document.getElementById('bgMusic');
 const btnMusic = document.getElementById('btnMusic');
