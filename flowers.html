@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <title>Digital Flower Shop • For Maggie Avre</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23180a22'/%3E%3Cpath d='M32 8 C35 23 41 29 56 32 C41 35 35 41 32 56 C29 41 23 35 8 32 C23 29 29 23 32 8 Z' fill='%23f5d08a'/%3E%3Ccircle cx='32' cy='32' r='4.5' fill='%23ff73ac'/%3E%3C/svg%3E" />
 <meta name="theme-color" content="#000000" />
@@ -21,6 +24,7 @@
     user-select: none;
     -webkit-user-select: none;
     touch-action: none;
+    overscroll-behavior: none;
   }
 
   canvas#gl {
@@ -35,9 +39,9 @@
   /* Top Controls Bar */
   .top-bar {
     position: fixed;
-    top: 12px;
-    left: 12px;
-    right: 12px;
+    top: calc(12px + env(safe-area-inset-top));
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
     z-index: 22;
     display: flex;
     align-items: center;
@@ -103,12 +107,13 @@
     100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(245, 208, 138, 0.38); }
   }
 
-  @media (max-width: 420px) {
+  @media (max-width: 460px) {
     .top-pill {
       height: 34px;
-      padding: 0 10px;
-      font-size: 11.2px;
+      padding: 0 9px;
+      font-size: 11px;
     }
+    .hide-xs { display: none; }
   }
 
   /* Music Equalizer Pulse inside Sound Pill */
@@ -135,7 +140,7 @@
   /* Collapsible Option A Delivery Note */
   #deliveryNote {
     position: fixed;
-    top: 56px;
+    top: calc(56px + env(safe-area-inset-top));
     left: 50%;
     transform: translateX(-50%);
     z-index: 20;
@@ -185,7 +190,7 @@
   /* Subtle Gesture Hint */
   #touchHint {
     position: fixed;
-    bottom: 122px;
+    bottom: calc(122px + env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
     z-index: 12;
@@ -203,7 +208,7 @@
   /* Bottom Flower Title & Witty Per-Flower Caption */
   #captionWrap {
     position: fixed;
-    bottom: 68px;
+    bottom: calc(64px + env(safe-area-inset-bottom));
     left: 50%;
     transform: translateX(-50%);
     z-index: 15;
@@ -248,6 +253,8 @@
     padding: 5px 8px;
     max-width: calc(100vw - 18px);
     overflow-x: auto;
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     background: rgba(14, 7, 20, 0.82);
     backdrop-filter: blur(14px);
@@ -273,6 +280,7 @@
     border-radius: 999px;
     cursor: pointer;
     white-space: nowrap;
+    touch-action: pan-x;
     transition: all 0.22s ease;
   }
   .pill:hover { color: #fff; background: rgba(255, 255, 255, 0.09); }
@@ -295,8 +303,8 @@
   /* Toast Confirmation */
   #saveToast {
     position: fixed;
-    top: 58px;
-    right: 12px;
+    top: calc(58px + env(safe-area-inset-top));
+    right: calc(12px + env(safe-area-inset-right));
     z-index: 35;
     padding: 8px 14px;
     border-radius: 999px;
@@ -325,23 +333,102 @@
     background: #000000;
   }
   #webglFallback.show { display: flex; }
+
+  /* Subtle Bloom Counter + Glowing Bottom "Step Into Her Garden →" Invite */
+  #bloomCounter {
+    display: inline-block;
+    margin-bottom: 4px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(16, 8, 22, 0.72);
+    border: 1px solid rgba(245, 208, 138, 0.28);
+    font-family: "Space Mono", monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: rgba(245, 208, 138, 0.88);
+    text-transform: uppercase;
+  }
+  #gardenInvite {
+    position: fixed;
+    left: 50%;
+    bottom: calc(126px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(14px);
+    z-index: 21;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    text-decoration: none;
+    background: linear-gradient(135deg, rgba(216, 27, 96, 0.56), rgba(245, 208, 138, 0.36));
+    border: 1.5px solid rgba(245, 208, 138, 0.82);
+    color: #fff6fa;
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65), 0 0 24px rgba(245, 208, 138, 0.35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #gardenInvite.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+    animation: gardenPulse 2.4s ease-in-out infinite alternate;
+  }
+
+  /* Cinema / Fullscreen Mode */
+  #cinemaExit {
+    position: fixed;
+    top: calc(14px + env(safe-area-inset-top));
+    right: calc(14px + env(safe-area-inset-right));
+    z-index: 40;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(16, 8, 22, 0.52);
+    border: 1px solid rgba(245, 208, 138, 0.35);
+    color: rgba(245, 208, 138, 0.9);
+    font-size: 11px;
+    font-weight: 700;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+  body.cinema-mode #cinemaExit { opacity: 0.72; pointer-events: auto; }
+  body.cinema-mode .top-bar,
+  body.cinema-mode #deliveryNote,
+  body.cinema-mode #captionWrap,
+  body.cinema-mode #ui,
+  body.cinema-mode #touchHint,
+  body.cinema-mode #gardenInvite {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
 </style>
 </head>
 <body>
 
 <div id="pageCurtain" aria-hidden="true"></div>
-<audio id="bgMusic" loop preload="auto"></audio>
+<audio id="bgMusic" loop preload="auto" playsinline></audio>
 
 <div class="top-bar">
   <div class="top-group">
     <a id="btnBackKeepsake" href="index.html#keepsake" class="top-pill">&larr; Keepsake</a>
   </div>
   <div class="top-group">
-    <button id="btnSnap" class="top-pill" title="Save Wallpaper PNG">📸 Save</button>
+    <button id="btnSnap" class="top-pill" title="Save Wallpaper PNG">📸 <span class="hide-xs">Save</span></button>
+    <button id="btnFull" class="top-pill" title="Fullscreen / Cinema View" aria-label="Fullscreen">⛶</button>
     <button id="btnMusic" class="top-pill" title="Toggle Music"><span id="musicIcon">🔊</span><span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span></button>
     <a id="btnGarden" href="garden.html" class="top-pill" title="Enter Her Garden">Her Garden &rarr;</a>
   </div>
 </div>
+<button id="cinemaExit" type="button" aria-label="Exit Fullscreen">Exit ⛶</button>
 
 <div id="saveToast">Wallpaper Saved ✨</div>
 
@@ -355,7 +442,10 @@
 
 <div id="touchHint">Drag to spin &bull; Pinch to zoom</div>
 
+<a id="gardenInvite" href="garden.html">Step Into Her Garden &rarr;</a>
+
 <div id="captionWrap">
+  <div id="bloomCounter">1 / 8 blooms</div>
   <div id="flowerTitle">Stargazer Lily</div>
   <div id="flowerCaption">Starting with your absolute favorite — obviously.</div>
 </div>
@@ -397,9 +487,79 @@ function smoothNavigate(url) {
   setTimeout(() => { window.location.href = url; }, 430);
 }
 
+const IS_IOS = /(iPad|iPhone|iPod)/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function saveCanvasImage(cvs, filename, title = filename) {
+  const triggerDownload = (url, revoke = false) => {
+    const a = document.createElement('a');
+    a.download = filename;
+    a.href = url;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    if (revoke) setTimeout(() => URL.revokeObjectURL(url), 4000);
+  };
+  const isTouchMobile = IS_IOS || /Mobi|Android/i.test(navigator.userAgent);
+  if (isTouchMobile && cvs.toBlob && navigator.share && navigator.canShare) {
+    cvs.toBlob((blob) => {
+      if (!blob) { triggerDownload(cvs.toDataURL('image/png')); return; }
+      try {
+        const file = new File([blob], filename, { type: 'image/png' });
+        if (navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title }).catch((err) => {
+            if (!err || err.name !== 'AbortError') triggerDownload(URL.createObjectURL(blob), true);
+          });
+          return;
+        }
+      } catch (e) {}
+      triggerDownload(URL.createObjectURL(blob), true);
+    }, 'image/png');
+    return;
+  }
+  triggerDownload(cvs.toDataURL('image/png'));
+}
+
 const BASE_DOC_TITLE = document.title;
 document.addEventListener('visibilitychange', () => {
   document.title = document.hidden ? 'Hey Maggie Avre, come back ✨' : BASE_DOC_TITLE;
+  if (document.hidden) {
+    if (!bgMusic.paused) bgMusic.pause();
+    if (actx && actx.state === 'running') actx.suspend().catch(() => {});
+  } else if (audioUnlocked && soundOn) {
+    if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+    if (!usingSynth) bgMusic.play().catch(() => {});
+  }
+});
+
+// Fullscreen + iOS Cinema Mode Controller
+const cinemaExit = document.getElementById('cinemaExit');
+const btnFull = document.getElementById('btnFull');
+function setCinemaMode(on, syncNative = true) {
+  document.body.classList.toggle('cinema-mode', on);
+  if (btnFull) btnFull.textContent = on ? '×' : '⛶';
+  if (!syncNative) return;
+  try {
+    const docEl = document.documentElement;
+    if (on) {
+      const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+      if (req && !document.fullscreenElement && !document.webkitFullscreenElement) {
+        Promise.resolve(req.call(docEl)).catch(() => {});
+      }
+    } else {
+      const ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (ex && (document.fullscreenElement || document.webkitFullscreenElement)) {
+        Promise.resolve(ex.call(document)).catch(() => {});
+      }
+    }
+  } catch (e) {}
+}
+btnFull.addEventListener('click', (e) => { e.stopPropagation(); haptic(12); setCinemaMode(!document.body.classList.contains('cinema-mode')); });
+cinemaExit.addEventListener('click', (e) => { e.stopPropagation(); haptic(10); setCinemaMode(false); });
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => {
+  document.addEventListener(ev, () => {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement && document.body.classList.contains('cinema-mode')) {
+      setCinemaMode(false, false);
+    }
+  });
 });
 
 function haptic(pat) {
@@ -524,6 +684,10 @@ document.getElementById('btnBackKeepsake').addEventListener('click', (e) => {
   smoothNavigate('index.html#keepsake');
 });
 document.getElementById('btnGarden').addEventListener('click', (e) => {
+  e.preventDefault();
+  smoothNavigate('garden.html');
+});
+document.getElementById('gardenInvite').addEventListener('click', (e) => {
   e.preventDefault();
   smoothNavigate('garden.html');
 });
@@ -1602,6 +1766,8 @@ const captionWrap = document.getElementById('captionWrap');
 const titleEl = document.getElementById('flowerTitle');
 const captionEl = document.getElementById('flowerCaption');
 const btnGarden = document.getElementById('btnGarden');
+const gardenInvite = document.getElementById('gardenInvite');
+const bloomCounter = document.getElementById('bloomCounter');
 const bloom = { phase: 'opening', progress: 0.0, pendingKey: null, dir: 1.0 };
 
 function applyFlowerGeometry(key) {
@@ -1609,7 +1775,15 @@ function applyFlowerGeometry(key) {
   if (!meta) return;
   currentFlower = key;
   visitedFlowers.add(key);
+  if (bloomCounter) {
+    bloomCounter.textContent = visitedFlowers.size >= 8 ? '8 / 8 blooms ✨' : `${visitedFlowers.size} / 8 blooms`;
+  }
   if (visitedFlowers.size >= 3) btnGarden.classList.add('ready');
+  if (key === 'bouquet' || visitedFlowers.size >= 4) {
+    gardenInvite.classList.add('show');
+    const th = document.getElementById('touchHint');
+    if (th) th.classList.add('hide');
+  }
 
   captionWrap.classList.add('swap');
   setTimeout(() => {
@@ -1680,15 +1854,20 @@ bloom.progress = 0.0;
 // ============================================================================
 const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
 const zoom = { cur: 1.0, target: 1.0 };
-let isDragging = false, lastX = 0, lastY = 0, pinchDist = 0;
+let isDragging = false, lastX = 0, lastY = 0, downX = 0, downY = 0, pinchDist = 0;
 const touchHint = document.getElementById('touchHint');
 
 cv.addEventListener('pointerdown', e => {
-  isDragging = true; lastX = e.clientX; lastY = e.clientY;
+  isDragging = true; lastX = e.clientX; lastY = e.clientY; downX = e.clientX; downY = e.clientY;
   touchHint.classList.add('hide');
   autoCollapseNote();
 });
-addEventListener('pointerup', () => { isDragging = false; });
+addEventListener('pointerup', e => {
+  if (isDragging && document.body.classList.contains('cinema-mode')) {
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) < 8) setCinemaMode(false);
+  }
+  isDragging = false;
+});
 addEventListener('pointercancel', () => { isDragging = false; });
 
 addEventListener('pointermove', e => {
@@ -1758,10 +1937,7 @@ function exportFlowerPNG() {
   c.textAlign = 'left';
   c.fillText(FLOWER_META[currentFlower].title.toUpperCase(), padX, snap.height - padY);
 
-  const link = document.createElement('a');
-  link.download = `Maggie-Avre-${currentFlower}.png`;
-  link.href = snap.toDataURL('image/png');
-  link.click();
+  saveCanvasImage(snap, `Maggie-Avre-${currentFlower}.png`, `Maggie Avre - ${FLOWER_META[currentFlower].title}`);
 
   const toast = document.getElementById('saveToast');
   toast.classList.add('show');
