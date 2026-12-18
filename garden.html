@@ -314,8 +314,6 @@
   <div class="loader-txt">Growing Her Garden...</div>
 </div>
 
-<audio id="bgMusic" loop preload="auto"></audio>
-
 <div class="top-bar">
   <div class="top-group">
     <a id="btnBackFlowers" href="flowers.html" class="top-pill">&larr; Flowers</a>
@@ -362,7 +360,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // ============================================================================
-// 0. PAGE CURTAIN, TAB TITLE & AUDIO (flowers.mp3 + BREEZE/BIRDSONG AMBIENCE)
+// 0. PAGE CURTAIN, TAB TITLE & BESPOKE DAY-TO-NIGHT GARDEN SOUNDSCAPE
 // ============================================================================
 const pageCurtain = document.getElementById('pageCurtain');
 const loaderOverlay = document.getElementById('loaderOverlay');
@@ -386,27 +384,12 @@ function smoothNavigate(url) {
   setTimeout(() => { window.location.href = url; }, 430);
 }
 
-const TRACK_QUEUE = ['flowers.mp3', 'music.mp3'];
-let trackIdx = 0, usingSynth = false, soundOn = true, audioUnlocked = false;
-let actx = null, synthTimer = null, ambMaster = null, ambBuilt = false, birdGain = null;
-const bgMusic = document.getElementById('bgMusic');
+let soundOn = true, audioUnlocked = false;
+let actx = null, ambMaster = null, ambBuilt = false;
+let birdGain = null, cricketGain = null, echoBus = null;
+let currentNightAmt = 0;
 const btnMusic = document.getElementById('btnMusic');
 const musicIcon = document.getElementById('musicIcon');
-
-bgMusic.src = TRACK_QUEUE[0];
-bgMusic.addEventListener('error', () => {
-  if (trackIdx + 1 < TRACK_QUEUE.length) {
-    trackIdx++;
-    bgMusic.src = TRACK_QUEUE[trackIdx];
-    if (audioUnlocked && soundOn) {
-      bgMusic.volume = 0.52;
-      bgMusic.play().catch(() => { usingSynth = true; startFallbackMusicBox(); });
-    }
-  } else {
-    usingSynth = true;
-    if (audioUnlocked && soundOn) startFallbackMusicBox();
-  }
-});
 
 function ensureAudio() {
   try {
@@ -415,8 +398,20 @@ function ensureAudio() {
   } catch (e) {}
 }
 
-/* Soft synthesized breeze & daytime birdsong from Her Garden (fades out gently as night falls) */
-function buildGardenAmbience() {
+function makePan(val) {
+  if (actx.createStereoPanner) {
+    const p = actx.createStereoPanner();
+    p.pan.value = val;
+    return p;
+  }
+  const g = actx.createGain();
+  g.gain.value = 1;
+  return g;
+}
+
+/* Bespoke Day-to-Night Garden Soundscape:
+   Golden-hour breeze + stereo birdsong -> Sunset crossfade -> Moonlit crickets, warm ambient pad & firefly celesta chimes */
+function buildGardenSoundscape() {
   if (ambBuilt || !actx) return;
   ambBuilt = true;
   try {
@@ -424,51 +419,165 @@ function buildGardenAmbience() {
     ambMaster.gain.value = 0;
     ambMaster.connect(actx.destination);
 
+    // Warm stereo echo bus so chimes and pads bloom organically
+    echoBus = actx.createGain();
+    echoBus.gain.value = 0.85;
+    echoBus.connect(ambMaster);
+    const dL = actx.createDelay(1.0); dL.delayTime.value = 0.36;
+    const dR = actx.createDelay(1.0); dR.delayTime.value = 0.52;
+    const fL = actx.createBiquadFilter(); fL.type = 'lowpass'; fL.frequency.value = 2100;
+    const fR = actx.createBiquadFilter(); fR.type = 'lowpass'; fR.frequency.value = 1900;
+    const fbL = actx.createGain(); fbL.gain.value = 0.34;
+    const fbR = actx.createGain(); fbR.gain.value = 0.34;
+    const wetL = actx.createGain(); wetL.gain.value = 0.34;
+    const wetR = actx.createGain(); wetR.gain.value = 0.34;
+    const panL = makePan(-0.55), panR = makePan(0.55);
+    echoBus.connect(dL).connect(fL).connect(wetL).connect(panL).connect(ambMaster);
+    fL.connect(fbL).connect(dR);
+    echoBus.connect(dR).connect(fR).connect(wetR).connect(panR).connect(ambMaster);
+    fR.connect(fbR).connect(dL);
+
+    // 1. Living meadow breeze + rustling leaves
     const len = actx.sampleRate * 3;
     const nb = actx.createBuffer(1, len, actx.sampleRate);
     const d = nb.getChannelData(0);
     let last = 0;
     for (let i = 0; i < len; i++) {
       last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
-      d[i] = last * 3.2;
+      d[i] = last * 3.4;
     }
-
     const wind = actx.createBufferSource(); wind.buffer = nb; wind.loop = true; wind.start(0, Math.random() * 2);
-    const wf = actx.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 390;
-    const wg = actx.createGain(); wg.gain.value = 0.14;
+    const wf = actx.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 400;
+    const wg = actx.createGain(); wg.gain.value = 0.16;
     wind.connect(wf).connect(wg).connect(ambMaster);
+    const lfoW = actx.createOscillator(), lfoWg = actx.createGain();
+    lfoW.frequency.value = 0.07; lfoWg.gain.value = 190;
+    lfoW.connect(lfoWg).connect(wf.frequency); lfoW.start();
 
     const rust = actx.createBufferSource(); rust.buffer = nb; rust.loop = true; rust.start(0, Math.random() * 2);
     const hp = actx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600;
-    const rg = actx.createGain(); rg.gain.value = 0.018;
+    const rg = actx.createGain(); rg.gain.value = 0.022;
     rust.connect(hp).connect(rg).connect(ambMaster);
 
+    // 2. Stereo daytime birdsong (fades out gently as night falls)
     birdGain = actx.createGain();
     birdGain.gain.value = 1.0;
     birdGain.connect(ambMaster);
-
     const chirp = () => {
-      if (soundOn && actx && actx.state === 'running' && birdGain.gain.value > 0.08) {
+      if (soundOn && actx && actx.state === 'running' && birdGain.gain.value > 0.06) {
         const t0 = actx.currentTime;
         const notes = 2 + Math.floor(Math.random() * 4);
-        const base = 2400 + Math.random() * 2000;
+        const base = 2400 + Math.random() * 1900;
+        const pan = makePan(Math.random() * 1.5 - 0.75);
+        pan.connect(birdGain);
         for (let i = 0; i < notes; i++) {
-          const tt = t0 + i * (0.09 + Math.random() * 0.08);
+          const tt = t0 + i * (0.085 + Math.random() * 0.075);
           const o = actx.createOscillator(), g = actx.createGain();
-          const f = base * (0.85 + Math.random() * 0.35);
+          const f = base * (0.86 + Math.random() * 0.34);
           o.type = 'sine';
           o.frequency.setValueAtTime(f, tt);
-          o.frequency.exponentialRampToValueAtTime(f * (Math.random() < 0.5 ? 1.4 : 0.72), tt + 0.07);
+          o.frequency.exponentialRampToValueAtTime(f * (Math.random() < 0.5 ? 1.42 : 0.74), tt + 0.068);
           g.gain.setValueAtTime(0.0001, tt);
-          g.gain.exponentialRampToValueAtTime(0.026, tt + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.032, tt + 0.012);
           g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.085);
-          o.connect(g).connect(birdGain);
-          o.start(tt); o.stop(tt + 0.1);
+          o.connect(g).connect(pan);
+          o.start(tt); o.stop(tt + 0.095);
         }
       }
-      setTimeout(chirp, 2000 + Math.random() * 4800);
+      setTimeout(chirp, 1600 + Math.random() * 3400);
     };
-    setTimeout(chirp, 900);
+    setTimeout(chirp, 600);
+
+    // 3. Soft night crickets (wakes gently as twilight turns to night)
+    cricketGain = actx.createGain();
+    cricketGain.gain.value = 0.0;
+    cricketGain.connect(ambMaster);
+    const cricketPulse = () => {
+      if (soundOn && actx && actx.state === 'running' && cricketGain.gain.value > 0.04) {
+        const t0 = actx.currentTime;
+        const pan = makePan(Math.random() * 1.6 - 0.8);
+        pan.connect(cricketGain);
+        const fBase = 4150 + Math.random() * 520;
+        for (let i = 0; i < 3; i++) {
+          const tt = t0 + i * 0.065;
+          const o = actx.createOscillator(), g = actx.createGain();
+          o.type = 'sine'; o.frequency.setValueAtTime(fBase, tt);
+          g.gain.setValueAtTime(0.0001, tt);
+          g.gain.exponentialRampToValueAtTime(0.011, tt + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.048);
+          o.connect(g).connect(pan);
+          o.start(tt); o.stop(tt + 0.055);
+        }
+      }
+      setTimeout(cricketPulse, 950 + Math.random() * 1900);
+    };
+    setTimeout(cricketPulse, 1400);
+
+    // 4. Warm dreamy ambient string pad progression (Fmaj7 -> Am7 -> Dm9 -> Cmaj7)
+    const chords = [
+      [174.61, 220.00, 261.63, 329.63],
+      [220.00, 261.63, 329.63, 392.00],
+      [146.83, 220.00, 261.63, 329.63],
+      [130.81, 196.00, 246.94, 329.63]
+    ];
+    let chordIdx = 0;
+    const playPadChord = () => {
+      if (soundOn && actx && actx.state === 'running') {
+        const now = actx.currentTime;
+        const freqs = chords[chordIdx++ % chords.length];
+        const lpf = actx.createBiquadFilter();
+        lpf.type = 'lowpass';
+        lpf.frequency.value = 620 + currentNightAmt * 260;
+        lpf.connect(ambMaster);
+        freqs.forEach((f, idx) => {
+          const o = actx.createOscillator(), g = actx.createGain();
+          o.type = idx === 0 ? 'sine' : 'triangle';
+          o.frequency.setValueAtTime(f, now);
+          o.detune.value = (idx % 2 === 0 ? -4 : 4);
+          const peak = (idx === 0 ? 0.045 : 0.022) * (0.65 + 0.35 * currentNightAmt);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(peak, now + 2.4);
+          g.gain.setValueAtTime(peak, now + 4.4);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 7.4);
+          o.connect(g).connect(lpf);
+          o.start(now); o.stop(now + 7.6);
+        });
+      }
+      setTimeout(playPadChord, 6200);
+    };
+    setTimeout(playPadChord, 300);
+
+    // 5. Shimmering golden-hour harp -> moonlit firefly celesta notes (C major pentatonic)
+    const dayScale = [329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+    const nightScale = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66];
+    let noteStep = 0;
+    const playGardenChime = () => {
+      if (soundOn && actx && actx.state === 'running') {
+        const now = actx.currentTime;
+        const isNight = currentNightAmt > 0.35;
+        const pool = isNight ? nightScale : dayScale;
+        const f = pool[(noteStep * 2 + Math.floor(Math.random() * 3)) % pool.length];
+        noteStep++;
+        const pan = makePan((Math.random() - 0.5) * 1.1);
+        pan.connect(echoBus);
+
+        const o1 = actx.createOscillator(), o2 = actx.createOscillator(), g = actx.createGain();
+        o1.type = 'sine'; o1.frequency.setValueAtTime(f, now);
+        o2.type = 'triangle'; o2.frequency.setValueAtTime(f * 2.0, now);
+        const g2 = actx.createGain(); g2.gain.value = isNight ? 0.18 : 0.10;
+        const amp = isNight ? 0.044 : 0.028;
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(amp, now + 0.025);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + (isNight ? 2.6 : 1.9));
+        o1.connect(g); o2.connect(g2).connect(g);
+        g.connect(pan);
+        o1.start(now); o2.start(now);
+        o1.stop(now + 2.8); o2.stop(now + 2.8);
+      }
+      const nextMs = currentNightAmt > 0.45 ? (650 + Math.random() * 950) : (1250 + Math.random() * 1650);
+      setTimeout(playGardenChime, nextMs);
+    };
+    setTimeout(playGardenChime, 1100);
   } catch (e) {}
 }
 
@@ -477,79 +586,36 @@ function setAmbienceLevel(on) {
   const now = actx.currentTime;
   ambMaster.gain.cancelScheduledValues(now);
   ambMaster.gain.setValueAtTime(ambMaster.gain.value, now);
-  ambMaster.gain.linearRampToValueAtTime(on ? 0.55 : 0.0, now + 1.0);
-}
-
-function startFallbackMusicBox() {
-  if (synthTimer) return;
-  const notes = [
-    [392.00, 0.38], [392.00, 0.26], [440.00, 0.58], [392.00, 0.58], [523.25, 0.58], [493.88, 1.08],
-    [392.00, 0.38], [392.00, 0.26], [440.00, 0.58], [392.00, 0.58], [587.33, 0.58], [523.25, 1.08],
-    [392.00, 0.38], [392.00, 0.26], [783.99, 0.58], [659.25, 0.58], [523.25, 0.58], [493.88, 0.58], [440.00, 0.96],
-    [698.46, 0.38], [698.46, 0.26], [659.25, 0.58], [523.25, 0.58], [587.33, 0.58], [523.25, 1.25]
-  ];
-  let idx = 0;
-  function tick() {
-    if (soundOn && actx && actx.state === 'running') {
-      const [f, d] = notes[idx++ % notes.length];
-      const now = actx.currentTime;
-      const o = actx.createOscillator(), g = actx.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(f, now);
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.032, now + 0.03);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + d * 0.94);
-      o.connect(g).connect(actx.destination);
-      o.start(now); o.stop(now + d);
-      synthTimer = setTimeout(tick, d * 1000);
-    } else {
-      synthTimer = setTimeout(tick, 500);
-    }
-  }
-  tick();
-}
-
-function playActiveTrack() {
-  if (usingSynth) { startFallbackMusicBox(); return; }
-  bgMusic.volume = 0.52;
-  const p = bgMusic.play();
-  if (p && p.catch) {
-    p.catch(() => {
-      if (trackIdx + 1 < TRACK_QUEUE.length) {
-        trackIdx++;
-        bgMusic.src = TRACK_QUEUE[trackIdx];
-        bgMusic.play().catch(() => { usingSynth = true; startFallbackMusicBox(); });
-      } else {
-        usingSynth = true;
-        startFallbackMusicBox();
-      }
-    });
-  }
+  ambMaster.gain.linearRampToValueAtTime(on ? 0.82 : 0.0, now + 1.0);
 }
 
 function unlockAudio() {
   if (audioUnlocked) return;
   audioUnlocked = true;
   ensureAudio();
-  buildGardenAmbience();
+  buildGardenSoundscape();
   if (!soundOn) return;
   btnMusic.classList.add('now-playing');
   setAmbienceLevel(true);
-  playActiveTrack();
 }
 ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(ev => {
   addEventListener(ev, unlockAudio, { once: true, passive: true });
 });
 
+// Try automatic warm start if browser permits WebAudio on navigation
+try {
+  ensureAudio();
+  if (actx && actx.state === 'running') unlockAudio();
+} catch (e) {}
+
 btnMusic.addEventListener('click', (e) => {
   e.stopPropagation();
   ensureAudio();
-  buildGardenAmbience();
+  buildGardenSoundscape();
   soundOn = !soundOn;
   musicIcon.textContent = soundOn ? '🔊' : '🔇';
   btnMusic.classList.toggle('now-playing', soundOn);
   setAmbienceLevel(soundOn);
-  if (soundOn) playActiveTrack();
-  else bgMusic.pause();
 });
 
 document.getElementById('btnBackFlowers').addEventListener('click', (e) => { e.preventDefault(); smoothNavigate('flowers.html'); });
@@ -1567,9 +1633,13 @@ function animate(now) {
   FOG.color.copy(FOG_DAY).lerp(FOG_DUSK, dusk).lerp(FOG_NIGHT, night);
   scene.fog.color.copy(FOG.color);
 
-  // Fade daytime birdsong out gently as sunset turns to starry night
+  // Crossfade daytime birdsong -> moonlit crickets & firefly celesta chimes
+  currentNightAmt = night;
   if (birdGain && actx) {
     birdGain.gain.setTargetAtTime(Math.max(0, 1 - night * 1.15), actx.currentTime, 0.25);
+  }
+  if (cricketGain && actx) {
+    cricketGain.gain.setTargetAtTime(Math.max(0, (night - 0.25) / 0.75) * 0.85, actx.currentTime, 0.35);
   }
 
   // Camera spiral -> walk -> moonlit hold with subtle breathing + gentle drag look-around
